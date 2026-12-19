@@ -62,17 +62,19 @@ npm run deploy
 
 ## 3. Configure sign-in email
 
-In the Resend dashboard, add a sending domain and complete its DNS verification. Create an API key for sending mail. Set the following in the Cloudflare Pages project under **Settings → Variables and Secrets** for the **Production** environment:
+In the Resend dashboard, add `aiken.ong` (a domain you own) and complete its DNS verification. Add the DNS records Resend provides at the DNS provider for the domain. The sender address does not need to be an existing mailbox; this project uses `Cofger <no-reply@aiken.ong>`. Replies will not be received unless you set up a mailbox or receiving service.
+
+This project uses `wrangler.jsonc` to manage non-secret environment variables. The production `APP_ORIGIN` and `EMAIL_FROM` are set under `env.production.vars`. If either value changes, commit and deploy the change.
+
+Add the Resend API key as an encrypted Secret in the Cloudflare Pages project under **Settings → Variables and Secrets** for the **Production** environment:
 
 | Name | Type | Value |
 | --- | --- | --- |
-| `APP_ORIGIN` | Variable | The deployed site's exact HTTPS origin, for example `https://cofger.pages.dev` |
-| `EMAIL_FROM` | Variable | A sender on the verified domain, for example `Cofger <hello@example.com>` |
 | `RESEND_API_KEY` | Secret | The API key created in Resend |
 
-Use the actual deployed origin without a path. If you add a custom domain later, update `APP_ORIGIN` to that domain's HTTPS origin and redeploy. Configure separate values for Preview deployments if you intend to test sign-in there.
+If you add a custom site domain later, update `APP_ORIGIN` in `wrangler.jsonc` and redeploy. Configure preview variables and a preview secret separately only if you intend to test sign-in in Preview deployments.
 
-Do not commit `RESEND_API_KEY`, `.dev.vars`, or real credentials. `.dev.vars` is gitignored; `.dev.vars.example` contains placeholders only. Production sign-in requires the Resend variables. The local development command enables a local-only sign-in bypass and does not send email.
+Do not commit `RESEND_API_KEY`, `.dev.vars`, or other secrets. `.dev.vars` is gitignored; `.dev.vars.example` contains placeholders only. Production sign-in requires `aiken.ong` to be verified in Resend, the Resend API key Secret, and the `EMAIL_FROM` variable. The local development command enables a local-only sign-in bypass and does not send email.
 
 ## 4. Verify the deployment
 

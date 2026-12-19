@@ -10,5 +10,13 @@
       "database_id": "d6202e4e-440f-492a-a532-d1917aa10fb2",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "env": {
+    "production": {
+      "vars": {
+        "APP_ORIGIN": "https://cofger.pages.dev",
+        "EMAIL_FROM": "Cofger <no-reply@aiken.ong>"
+      }
+    }
+  }
 }
