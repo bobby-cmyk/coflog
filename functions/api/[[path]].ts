@@ -1,4 +1,5 @@
 import type { AppData } from '../../src/model'
+import { isAppData } from './journalValidation'
 
 interface D1Result {
   success: boolean
@@ -59,17 +60,6 @@ function errorResponse(message: string, status: number) {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function isAppData(value: unknown): value is AppData {
-  if (!isRecord(value)) return false
-  return (
-    typeof value.currency === 'string' &&
-    ['beans', 'waters', 'recipes', 'equipment', 'profiles', 'brews'].every((key) => Array.isArray(value[key])) &&
-    ['lastUsedRecipeId', 'lastUsedProfileId', 'lastUsedBeanId', 'lastUsedWaterId'].every(
-      (key) => typeof value[key] === 'string',
-    )
-  )
 }
 
 async function readJson(request: Request, maxBytes: number): Promise<unknown | Response> {

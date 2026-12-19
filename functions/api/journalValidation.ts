@@ -1,0 +1,104 @@
+import type { AppData, Brew, CoffeeBean, EquipmentItem, EquipmentProfile, Recipe, WaterProduct } from '../../src/model'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function hasStringFields(record: Record<string, unknown>, fields: string[]) {
+  return fields.every((field) => typeof record[field] === 'string')
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function isOptionalString(value: unknown) {
+  return value === undefined || typeof value === 'string'
+}
+
+function isOptionalNumber(value: unknown) {
+  return value === undefined || isFiniteNumber(value)
+}
+
+function isCoffeeBean(value: unknown): value is CoffeeBean {
+  return isRecord(value) &&
+    hasStringFields(value, ['id', 'name', 'roaster', 'country', 'region', 'process', 'farm', 'remarks', 'storage', 'color']) &&
+    isOptionalString(value.roastedAt) &&
+    isOptionalString(value.purchasedAt) &&
+    isOptionalString(value.addedAt) &&
+    isOptionalNumber(value.elevationMin) &&
+    isOptionalNumber(value.elevationMax) &&
+    isFiniteNumber(value.price) &&
+    isFiniteNumber(value.weightG) &&
+    isFiniteNumber(value.remainingG) &&
+    typeof value.finished === 'boolean' &&
+    isStringArray(value.varietals) &&
+    isStringArray(value.notes)
+}
+
+function isWaterProduct(value: unknown): value is WaterProduct {
+  return isRecord(value) &&
+    hasStringFields(value, ['id', 'name']) &&
+    isOptionalString(value.addedAt)
+}
+
+function isRecipe(value: unknown): value is Recipe {
+  return isRecord(value) &&
+    hasStringFields(value, ['id', 'name', 'description', 'instructions']) &&
+    isOptionalString(value.addedAt)
+}
+
+function isEquipmentItem(value: unknown): value is EquipmentItem {
+  return isRecord(value) &&
+    hasStringFields(value, ['id', 'type', 'name']) &&
+    isOptionalNumber(value.price) &&
+    isOptionalString(value.purchasedAt) &&
+    isOptionalString(value.addedAt)
+}
+
+function isEquipmentProfile(value: unknown): value is EquipmentProfile {
+  return isRecord(value) &&
+    hasStringFields(value, ['id', 'name']) &&
+    isStringArray(value.equipmentIds) &&
+    isOptionalString(value.addedAt)
+}
+
+function isBrew(value: unknown): value is Brew {
+  return isRecord(value) &&
+    hasStringFields(value, ['id', 'brewedAt', 'beanId', 'waterId', 'recipeId', 'profileId', 'comments', 'nextSteps']) &&
+    isFiniteNumber(value.beansG) &&
+    isFiniteNumber(value.waterG) &&
+    isFiniteNumber(value.temperatureC) &&
+    isFiniteNumber(value.drawdownSeconds) &&
+    (value.grindSize === null || isFiniteNumber(value.grindSize)) &&
+    isFiniteNumber(value.rating) &&
+    isStringArray(value.notes)
+}
+
+export function isAppData(value: unknown): value is AppData {
+  if (!isRecord(value)) return false
+
+  return (
+    typeof value.currency === 'string' &&
+    (value.temperatureUnit === 'C' || value.temperatureUnit === 'F') &&
+    Array.isArray(value.beans) &&
+    value.beans.every(isCoffeeBean) &&
+    Array.isArray(value.waters) &&
+    value.waters.every(isWaterProduct) &&
+    Array.isArray(value.recipes) &&
+    value.recipes.every(isRecipe) &&
+    Array.isArray(value.equipment) &&
+    value.equipment.every(isEquipmentItem) &&
+    Array.isArray(value.profiles) &&
+    value.profiles.every(isEquipmentProfile) &&
+    Array.isArray(value.brews) &&
+    value.brews.every(isBrew) &&
+    ['lastUsedRecipeId', 'lastUsedProfileId', 'lastUsedBeanId', 'lastUsedWaterId'].every(
+      (key) => typeof value[key] === 'string',
+    )
+  )
+}
