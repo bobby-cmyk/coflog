@@ -1059,6 +1059,7 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   .field-unit, .field-hint { font-size: 12px; }
   .form-hint { font-size: 13px; }
   .field input, .field select, .field textarea { min-height: 46px; font-size: 16px; }
+  .field input[type="date"] { -webkit-appearance: none; appearance: none; }
   .note-chip { min-height: 32px; padding: 5px 8px; font-size: 11px; }
   .wheel-category { font-size: 11px; }
   .wheel-category-hint { font-size: 10px; }
