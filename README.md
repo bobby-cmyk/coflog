@@ -14,7 +14,7 @@ npm run db:migrate:local
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. The Vite frontend proxies `/api` requests to the local Cloudflare Pages Functions runtime on port `8788`.
+Open `http://127.0.0.1:5173` or `http://localhost:5173`. The Vite frontend proxies `/api` requests to the local Cloudflare Pages Functions runtime on port `8788`; both loopback hostnames are accepted for local sign-in.
 
 Local development uses Wrangler's D1 emulator, backed by a local SQLite database. Its state is kept in the ignored `.wrangler/` directory, separate from any Cloudflare database, and persists across app restarts. Removing `.wrangler/` deletes the local database.
 

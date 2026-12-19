@@ -86,7 +86,17 @@ function hasExpectedOrigin(request: Request, env: Env): boolean {
   const origin = request.headers.get('Origin')
   if (!origin) return false
   try {
-    return new URL(origin).origin === appOrigin(request, env)
+    const requestOrigin = new URL(origin)
+    const expectedOrigin = new URL(appOrigin(request, env))
+    if (requestOrigin.origin === expectedOrigin.origin) return true
+
+    const loopbackHosts = ['localhost', '127.0.0.1']
+    return isLocalAuthBypass(env)
+      && requestOrigin.protocol === 'http:'
+      && expectedOrigin.protocol === 'http:'
+      && requestOrigin.port === expectedOrigin.port
+      && loopbackHosts.includes(requestOrigin.hostname)
+      && loopbackHosts.includes(expectedOrigin.hostname)
   } catch {
     return false
   }
