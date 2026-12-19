@@ -42,6 +42,8 @@ In the Cloudflare dashboard:
 
 This project uses `wrangler.jsonc` to configure the Pages build output and the `DB` D1 binding. Use Cloudflare Pages' **V2 build system**, which is required for Pages to apply configuration from a Wrangler file. Keep the Wrangler file as the source of truth for the D1 binding; avoid configuring a conflicting `DB` binding in the dashboard.
 
+The production environment overrides `vars`, so its `d1_databases` binding is repeated under `env.production`. If you change the database ID or binding name, update both entries.
+
 The current configuration points production and preview deployments at the same D1 database. If you plan to test writes in preview deployments, create a separate preview database and configure a preview binding before deploying them. Otherwise, preview activity can change production journal data.
 
 Before deploying, run the checks locally:
