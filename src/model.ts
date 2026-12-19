@@ -15,9 +15,9 @@ export type CoffeeBean = {
   weightG: number
   remainingG: number
   finished: boolean
-  roastLevel: string
   storage: string
-  purchasedAt: string
+  roastedAt?: string
+  purchasedAt?: string
   color: string
   addedAt?: string
 }

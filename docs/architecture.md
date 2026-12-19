@@ -27,7 +27,7 @@ flowchart LR
 
 The browser renders the React application and calls the Pages Functions API on the same origin. The Functions API uses the D1 binding configured in `wrangler.jsonc`; the browser does not connect to D1 directly.
 
-The API stores account, magic-link, session, and rate-limit data in dedicated D1 tables. Journal content is stored as one JSON document per user in `journals.data_json`. The document contains coffee bags, water, recipes, gear, gear profiles, brews, preferences, and last-used selections.
+The API stores account, magic-link, session, and rate-limit data in dedicated D1 tables. Journal content is stored as one JSON document per user in `journals.data_json`. The document contains coffee bags, water, recipes, gear, gear profiles, brews, preferences, and last-used selections. Coffee bag records include an optional `roastedAt` date.
 
 Authentication uses passwordless email links. Link tokens and session tokens are stored in D1 as SHA-256 hashes. A successful verification creates an HttpOnly, SameSite=Lax session cookie. Sign-in links expire after 15 minutes and are single-use; sessions expire after 30 days. Production link delivery uses Resend. Users can delete their account from Settings; this removes their journal, account, sessions, magic links, and login request records.
 

@@ -20,7 +20,12 @@ import {
   type TemperatureUnit,
   type WaterProduct,
 } from './model'
-import { coffeeOriginRegions } from './coffeeOrigins'
+import { coffeeOriginRegions, estimateCoffeeOriginElevation } from './coffeeOrigins'
+import {
+  canSelectMainTasteNote,
+  getDefaultBeanId,
+  hasValidMainTasteSelection,
+} from './journalRules'
 import './App.css'
 
 type Section = 'coffee' | 'water' | 'recipes' | 'equipment'
@@ -188,16 +193,16 @@ type StoredAppData = Omit<Partial<AppData>, 'beans' | 'recipes'> & {
 }
 
 const wheelGroups = [
+  { name: 'Main Tastes', color: '#8497b2', selectable: false, notes: ['Salty', 'Sour', 'Sweet', 'Bitter', 'Umami'] },
   { name: 'Floral', color: '#c69bd1', selectable: true, notes: [] },
   { name: 'Fruity', color: '#f5bc63', selectable: true, notes: ['Berry', 'Dried Fruit', 'Citrus Fruit'] },
+  { name: 'Sweet', color: '#df9b68', selectable: true, notes: ['Vanilla/Vanillin', 'Brown Sugar'] },
+  { name: 'Spice', color: '#cb7655', selectable: true, notes: [] },
   { name: 'Sour/Fermented', color: '#e98575', selectable: true, notes: ['Sour', 'Fermented'] },
+  { name: 'Nutty/Cocoa', color: '#ab7e5b', selectable: true, notes: ['Nutty', 'Cocoa'] },
+  { name: 'Roasted', color: '#b89270', selectable: true, notes: ['Cereal', 'Burnt', 'Tobacco'] },
   { name: 'Green/Vegetative', color: '#87a67c', selectable: true, notes: [] },
   { name: 'Other', color: '#7fa7ab', selectable: true, notes: ['Chemical', 'Musty/Earthy', 'Woody'] },
-  { name: 'Roasted', color: '#b89270', selectable: true, notes: ['Cereal', 'Burnt', 'Tobacco'] },
-  { name: 'Nutty/Cocoa', color: '#ab7e5b', selectable: true, notes: ['Nutty', 'Cocoa'] },
-  { name: 'Spice', color: '#cb7655', selectable: true, notes: [] },
-  { name: 'Sweet', color: '#df9b68', selectable: true, notes: ['Vanilla/Vanillin', 'Brown Sugar'] },
-  { name: 'Main Tastes (2)', color: '#8497b2', selectable: false, notes: ['Salty', 'Sour', 'Sweet', 'Bitter', 'Umami'] },
 ]
 
 function normalizeJournalData(stored: StoredAppData): AppData {
@@ -228,6 +233,7 @@ function normalizeJournalData(stored: StoredAppData): AppData {
       delete normalizedBean.elevation
       return {
         ...normalizedBean,
+        roastedAt: typeof bean.roastedAt === 'string' ? bean.roastedAt : '',
         country: storedCountry ? storedCountryParts[0] ?? storedCountry : originParts[0] ?? '',
         region: storedRegion || migratedOriginParts.slice(1).join(' · '),
         elevationMin: typeof bean.elevationMin === 'number' && Number.isFinite(bean.elevationMin)
@@ -335,7 +341,11 @@ function tastingNoteLabel(note: string) {
   if (separator === -1) return note
   const category = note.slice(0, separator)
   const label = note.slice(separator + 2)
-  return category === 'Main Tastes (2)' ? `${label} (main taste)` : label
+  return category === 'Main Tastes' || category === 'Main Tastes (2)' ? `${label} (main taste)` : label
+}
+
+function normalizeTastingNote(note: string) {
+  return note.replace(/^Main Tastes \(2\): /, 'Main Tastes: ')
 }
 
 function csvCell(value: unknown) {
@@ -394,13 +404,21 @@ function TastingWheel({
   onChange: (notes: string[]) => void
 }) {
   const toggle = (note: string) => {
-    onChange(selected.includes(note) ? selected.filter((item) => item !== note) : [...selected, note])
+    if (selected.includes(note)) {
+      onChange(selected.filter((item) => item !== note))
+    } else if (canSelectMainTasteNote(selected, note)) {
+      onChange([...selected, note])
+    }
   }
 
   return (
     <div className="wheel-groups">
       {wheelGroups.map((group) => (
-        <div className="wheel-group" key={group.name}>
+        <div
+          className={`wheel-group${group.name === 'Main Tastes' ? ' wheel-group-main-tastes' : ''}`}
+          key={group.name}
+          style={{ '--note-color': group.color } as React.CSSProperties}
+        >
           <div className="wheel-category">
             {group.selectable ? (
               <button
@@ -417,6 +435,7 @@ function TastingWheel({
               <>
                 <span className="wheel-dot" style={{ backgroundColor: group.color }} />
                 {group.name}
+                {group.name === 'Main Tastes' && <span className="wheel-category-hint">Choose exactly two</span>}
               </>
             )}
           </div>
@@ -427,6 +446,7 @@ function TastingWheel({
                 <button
                   aria-pressed={selected.includes(value)}
                   className={`note-chip${selected.includes(value) ? ' selected' : ''}`}
+                  disabled={!canSelectMainTasteNote(selected, value)}
                   key={note}
                   onClick={() => toggle(value)}
                   style={{ '--note-color': group.color } as React.CSSProperties}
@@ -484,6 +504,7 @@ function JournalApp({
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const pendingSaveTimer = useRef<number | null>(null)
   const manualBeanName = useRef(false)
+  const manualElevationTouched = useRef(false)
 
   const saveJournal = useCallback((snapshot: AppData) => {
     const queuedSave = saveQueue.current.catch(() => undefined).then(async () => {
@@ -625,9 +646,12 @@ function JournalApp({
   const defaultProfileId = [editingBrew?.profileId, previousBrew?.profileId, data.profiles[0]?.id]
     .find((id): id is string => Boolean(id && profilesById.has(id))) ?? ''
   const brewableBeans = data.beans.filter((bean) => !bean.finished || bean.id === editingBrew?.beanId)
-  const defaultBeanId = editingBrew?.beanId
-    ?? [previousBrew?.beanId, brewableBeans[0]?.id]
-      .find((id): id is string => Boolean(id && brewableBeans.some((bean) => bean.id === id)))
+  const defaultBeanId = getDefaultBeanId({
+    editingBeanId: editingBrew?.beanId,
+    selectedBeanId,
+    previousBeanId: previousBrew?.beanId,
+    brewableBeanIds: brewableBeans.map((bean) => bean.id),
+  })
   const selectedBean = selectedBeanId ? beansById.get(selectedBeanId) : undefined
   const selectedBeanElevation = selectedBean ? formatElevationRange(selectedBean.elevationMin, selectedBean.elevationMax) : ''
   const selectedBeanBrews = selectedBean ? sortedBrews.filter((brew) => brew.beanId === selectedBean.id) : []
@@ -647,12 +671,20 @@ function JournalApp({
   const openModal = (next: Modal, edit?: EditTarget) => {
     const brewToEdit = edit?.kind === 'brew' ? data.brews.find((brew) => brew.id === edit.id) : undefined
     const brewDefaults = brewToEdit ?? previousBrew
-    if (next === 'coffee') manualBeanName.current = false
+    if (next === 'coffee') {
+      manualBeanName.current = false
+      const editingCoffee = edit?.kind === 'coffee'
+        ? data.beans.find((bean) => bean.id === edit.id)
+        : undefined
+      manualElevationTouched.current = Boolean(
+        editingCoffee && (editingCoffee.elevationMin !== undefined || editingCoffee.elevationMax !== undefined),
+      )
+    }
     setViewBrewId(null)
     setViewRecord(null)
     setReturnToBrewId(null)
     setEditingRecord(edit ?? null)
-    setBrewNotes(brewToEdit?.notes ?? [])
+    setBrewNotes((brewToEdit?.notes ?? []).map(normalizeTastingNote))
     setBrewRating(brewToEdit?.rating ?? 0)
     setBrewDose(next === 'brew' && brewDefaults?.beansG > 0 ? brewDefaults.beansG : 15)
     setBrewWater(next === 'brew' && brewDefaults?.waterG > 0 ? brewDefaults.waterG : 250)
@@ -668,6 +700,23 @@ function JournalApp({
       .join(' · ')
     const nameInput = form.elements.namedItem('name')
     if (nameInput instanceof HTMLInputElement) nameInput.value = generatedName.slice(0, FIELD_LIMITS.text)
+  }
+
+  const updateCoffeeOrigin = (form: HTMLFormElement) => {
+    updateGeneratedBeanName(form)
+    if (manualElevationTouched.current) return
+
+    const formData = new FormData(form)
+    const estimate = estimateCoffeeOriginElevation(
+      String(formData.get('country') ?? ''),
+      String(formData.get('region') ?? ''),
+    )
+    const minimumInput = form.elements.namedItem('elevationMin')
+    const maximumInput = form.elements.namedItem('elevationMax')
+    if (minimumInput instanceof HTMLInputElement && maximumInput instanceof HTMLInputElement) {
+      minimumInput.value = estimate ? String(estimate.min) : ''
+      maximumInput.value = estimate ? String(estimate.max) : ''
+    }
   }
 
   const closeModal = () => {
@@ -841,9 +890,9 @@ function JournalApp({
         ? editingBean.finished ? 0 : Math.max(0, Math.min(weightG, editingBean.remainingG))
         : weightG,
       finished: Boolean(editingBean?.finished),
-      roastLevel: String(form.get('roastLevel') ?? ''),
       storage: String(form.get('storage') ?? '').trim(),
-      purchasedAt: String(form.get('purchasedAt') ?? dateInputValue()),
+      roastedAt: String(form.get('roastedAt') ?? '').trim(),
+      purchasedAt: editingBean?.purchasedAt,
       color: editingBean?.color ?? beanColors[data.beans.length % beanColors.length],
       addedAt: recordAddedAt(editingBean),
     }
@@ -1013,6 +1062,10 @@ function JournalApp({
       setToast('Mark this coffee bag active before logging another brew.')
       return
     }
+    if (!hasValidMainTasteSelection(brewNotes)) {
+      setToast('Choose exactly two main tastes.')
+      return
+    }
     const grindSetting = String(form.get('grindSize') ?? '').trim()
     const temperatureInput = String(form.get('temperatureC') ?? '').trim()
     const brew: Brew = {
@@ -1063,7 +1116,7 @@ function JournalApp({
     try {
       const zip = new JSZip()
       const datasets: Record<string, { rows: Record<string, unknown>[]; headers: string[] }> = {
-        'coffee-bags.csv': { rows: data.beans, headers: ['id', 'name', 'roaster', 'country', 'region', 'process', 'elevationMin', 'elevationMax', 'varietals', 'notes', 'farm', 'remarks', 'price', 'weightG', 'remainingG', 'finished', 'roastLevel', 'storage', 'purchasedAt', 'color', 'addedAt'] },
+        'coffee-bags.csv': { rows: data.beans, headers: ['id', 'name', 'roaster', 'country', 'region', 'process', 'elevationMin', 'elevationMax', 'varietals', 'notes', 'farm', 'remarks', 'price', 'weightG', 'remainingG', 'finished', 'storage', 'roastedAt', 'purchasedAt', 'color', 'addedAt'] },
         'water.csv': { rows: data.waters, headers: ['id', 'name', 'addedAt'] },
         'recipes.csv': { rows: data.recipes, headers: ['id', 'name', 'description', 'instructions', 'addedAt'] },
         'gear.csv': { rows: data.equipment.map((item) => ({ ...item, type: equipmentItemLabel(item.type) })), headers: ['id', 'type', 'name', 'price', 'purchasedAt', 'addedAt'] },
@@ -1304,7 +1357,7 @@ function JournalApp({
                     <div className="bean-detail-summary">
                       <div className="bean-detail-summary-top">
                         <div>
-                          <span className="coffee-badge">{selectedBean.roastLevel || '—'}</span>
+                          <span className="coffee-badge">{selectedBean.roastedAt ? `Roasted ${formatDate(selectedBean.roastedAt, { month: 'short', day: 'numeric', year: 'numeric' })}` : 'Roast date not set'}</span>
                           <h1>{selectedBean.name}</h1>
                           <p>{selectedBean.roaster}</p>
                         </div>
@@ -1320,15 +1373,12 @@ function JournalApp({
                       <DetailItem label="Processing" value={selectedBean.process} />
                       <DetailItem label="Elevation" value={selectedBeanElevation ? `${selectedBeanElevation} masl` : ''} />
                       <DetailItem label="Varietal" value={selectedBean.varietals.join(', ')} />
-                      <DetailItem label="Storage method" value={selectedBean.storage} />
                     </div>
                     <div className="bean-purchase-grid">
                       <DetailItem label="Price" value={formatCurrency(selectedBean.price, data.currency)} />
                       <DetailItem label="Bag weight" value={`${selectedBean.weightG} g`} />
-                      <DetailItem label="Cost per gram" value={`${formatCurrency(selectedBean.price / selectedBean.weightG, data.currency)} / g`} />
-                      <DetailItem label="Purchased" value={formatDate(selectedBean.purchasedAt, { month: 'short', day: 'numeric', year: 'numeric' })} />
-                      <DetailItem label="Added" value={selectedBean.addedAt ? formatDate(selectedBean.addedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : ''} />
                       <DetailItem label="Status" value={selectedBean.finished ? 'Finished' : `${selectedBean.remainingG} g remaining`} />
+                      <DetailItem label="Storage method" value={selectedBean.storage} />
                     </div>
                     {selectedBean.remarks && <div className="bean-remarks"><span>Notes</span><p>{selectedBean.remarks}</p></div>}
                     <div className="bean-detail-actions">
@@ -1553,15 +1603,13 @@ function JournalApp({
                   <h3>Setup</h3>
                   <p>Defaults from your previous brew. Adjust if needed.</p>
                 </div>
-                <Field label="Coffee bag" required>
-                  {selectedBean && !editingBrew ? <><input name="beanId" type="hidden" value={selectedBean.id} /><div className="locked-choice">{selectedBean.name} · {selectedBean.roaster}</div></> : <select defaultValue={defaultBeanId} name="beanId" required>{brewableBeans.map((bean) => <option key={bean.id} value={bean.id}>{bean.name} — {bean.roaster}</option>)}</select>}
-                </Field>
+                <input name="beanId" type="hidden" value={defaultBeanId ?? ''} />
                 <Field label="Brew date"><input defaultValue={editingBrew?.brewedAt ?? dateInputValue()} name="brewedAt" required type="date" /></Field>
                 <Field label="Gear profile"><select defaultValue={defaultProfileId} name="profileId" required>{data.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></Field>
                 <Field label="Recipe"><select defaultValue={defaultRecipeId} name="recipeId" required>{data.recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}</select></Field>
                 <Field label="Water"><select defaultValue={defaultWaterId} name="waterId" required>{data.waters.map((water) => <option key={water.id} value={water.id}>{water.name}</option>)}</select></Field>
-                <Field label="Grind setting"><input defaultValue={defaultBrewGrindSize} max={FIELD_LIMITS.grindSize} min="0" name="grindSize" placeholder="e.g. 24" step="any" type="number" /></Field>
-                <Field label="Water temperature" unit={`°${data.temperatureUnit}`}><input defaultValue={defaultBrewTemperature} min={data.temperatureUnit === 'F' ? 32 : 0} max={data.temperatureUnit === 'F' ? 212 : 100} name="temperatureC" step={data.temperatureUnit === 'F' ? 1 : 0.1} type="number" /></Field>
+                <Field label="Grind setting"><input defaultValue={defaultBrewGrindSize} max={FIELD_LIMITS.grindSize} min="0" name="grindSize" placeholder="e.g. 24" required step="any" type="number" /></Field>
+                <Field label="Water temperature" unit={`°${data.temperatureUnit}`}><input defaultValue={defaultBrewTemperature} min={data.temperatureUnit === 'F' ? 32 : 0} max={data.temperatureUnit === 'F' ? 212 : 100} name="temperatureC" required step={data.temperatureUnit === 'F' ? 1 : 0.1} type="number" /></Field>
                 <div className="form-row two-col">
                   <Field label="Coffee dose" unit="g"><input defaultValue={defaultBrewDose} max={FIELD_LIMITS.coffeeDoseG} min="0.1" name="beansG" onChange={(event) => setBrewDose(Number(event.target.value))} required step="0.1" type="number" /></Field>
                   <Field label="Water" unit="g"><input defaultValue={defaultBrewWater} max={FIELD_LIMITS.waterWeightG} min="1" name="waterG" onChange={(event) => setBrewWater(Number(event.target.value))} required step="1" type="number" /></Field>
@@ -1571,11 +1619,11 @@ function JournalApp({
                   <span className="field-label">Drawdown</span>
                   <div className="drawdown-fields">
                     <label className="drawdown-input">
-                      <input aria-label="Drawdown minutes" defaultValue={defaultBrewDrawdownMinutes} max={FIELD_LIMITS.drawdownMinutes} min="0" name="drawdownMinutes" step="1" type="number" />
+                      <input aria-label="Drawdown minutes" defaultValue={defaultBrewDrawdownMinutes} max={FIELD_LIMITS.drawdownMinutes} min="0" name="drawdownMinutes" required step="1" type="number" />
                       <span aria-hidden="true">min</span>
                     </label>
                     <label className="drawdown-input">
-                      <input aria-label="Drawdown seconds" defaultValue={defaultBrewDrawdownSeconds} max="59" min="0" name="drawdownSeconds" step="1" type="number" />
+                      <input aria-label="Drawdown seconds" defaultValue={defaultBrewDrawdownSeconds} max="59" min="0" name="drawdownSeconds" required step="1" type="number" />
                       <span aria-hidden="true">sec</span>
                     </label>
                   </div>
@@ -1586,11 +1634,14 @@ function JournalApp({
                   <h3>This brew</h3>
                   <p>Add the details that change from cup to cup.</p>
                 </div>
-                <div className="field"><label className="field-label">SCA descriptors <span className="field-hint">Choose all that apply</span></label><TastingWheel onChange={setBrewNotes} selected={brewNotes} /></div>
-                <Field label="Notes"><textarea defaultValue={editingBrew?.comments ?? ''} maxLength={FIELD_LIMITS.longText} name="comments" placeholder="What stood out in this cup?" rows={2} /></Field>
+                <div aria-labelledby="brew-descriptors-label" className="field field-optional" role="group">
+                  <span className="field-label" id="brew-descriptors-label">SCA descriptors <span className="field-hint">Choose all that apply</span></span>
+                  <TastingWheel onChange={setBrewNotes} selected={brewNotes} />
+                </div>
+                <Field label="Notes"><textarea defaultValue={editingBrew?.comments ?? ''} maxLength={FIELD_LIMITS.longText} name="comments" placeholder="What stood out in this cup?" required rows={2} /></Field>
                 <div className="form-row two-col">
                   <fieldset className="rating-field">
-                    <legend className="field-label">Rating <span className="field-hint">Optional</span></legend>
+                    <legend className="field-label">Rating</legend>
                     <div className="rating-stars">
                       {[1, 2, 3, 4, 5].map((rating) => (
                         <label className={`rating-star${rating <= brewRating ? ' is-selected' : ''}`} key={rating}>
@@ -1599,6 +1650,7 @@ function JournalApp({
                             checked={brewRating === rating}
                             name="rating"
                             onChange={() => setBrewRating(rating)}
+                            required
                             type="radio"
                             value={rating}
                           />
@@ -1607,7 +1659,7 @@ function JournalApp({
                       ))}
                     </div>
                   </fieldset>
-                  <Field label="Next time, I’ll..."><input defaultValue={editingBrew?.nextSteps ?? ''} maxLength={FIELD_LIMITS.longText} name="nextSteps" placeholder="Try a finer grind..." /></Field>
+                  <Field label="Next time, I’ll..."><input defaultValue={editingBrew?.nextSteps ?? ''} maxLength={FIELD_LIMITS.longText} name="nextSteps" placeholder="Try a finer grind..." required /></Field>
                 </div>
               </section>
               <FormActions onCancel={closeModal} submitLabel={editingBrew ? 'Save changes' : 'Save brew'} />
@@ -1618,32 +1670,31 @@ function JournalApp({
             <form className="form-grid" onSubmit={saveBean}>
               <CountryRegionFields
                 country={editingBean?.country ?? ''}
-                onChange={updateGeneratedBeanName}
+                onChange={updateCoffeeOrigin}
                 region={editingBean?.region ?? ''}
               />
-              <Field label="Farm"><input defaultValue={editingBean?.farm ?? ''} maxLength={FIELD_LIMITS.text} name="farm" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Farm or producer" /></Field>
-              <Field label="Elevation" unit="masl">
+              <Field label="Farm" optional><input defaultValue={editingBean?.farm ?? ''} maxLength={FIELD_LIMITS.text} name="farm" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Farm or producer" /></Field>
+              <Field label="Elevation" optional unit="masl">
                 <div className="range-inputs">
-                  <input aria-label="Minimum elevation" defaultValue={editingBean?.elevationMin ?? ''} max={FIELD_LIMITS.elevationMasl} min="0" name="elevationMin" placeholder="From" type="number" />
-                  <input aria-label="Maximum elevation" defaultValue={editingBean?.elevationMax ?? ''} max={FIELD_LIMITS.elevationMasl} min="0" name="elevationMax" placeholder="To" type="number" />
+                  <input aria-label="Minimum elevation" defaultValue={editingBean?.elevationMin ?? ''} max={FIELD_LIMITS.elevationMasl} min="0" name="elevationMin" onChange={() => { manualElevationTouched.current = true }} placeholder="From" type="number" />
+                  <input aria-label="Maximum elevation" defaultValue={editingBean?.elevationMax ?? ''} max={FIELD_LIMITS.elevationMasl} min="0" name="elevationMax" onChange={() => { manualElevationTouched.current = true }} placeholder="To" type="number" />
                 </div>
               </Field>
-              <Field label="Varietal" required><TagInput initialValues={editingBean?.varietals ?? []} name="varietals" placeholder="Type a varietal (Enter or comma to add)" suggestions={coffeeVarietalSuggestions} /></Field>
+              <Field label="Varietal"><TagInput initialValues={editingBean?.varietals ?? []} name="varietals" placeholder="Type a varietal (Enter or comma to add)" suggestions={coffeeVarietalSuggestions} /></Field>
               <Field label="Processing"><input defaultValue={editingBean?.process ?? ''} list="coffee-processing-options" maxLength={FIELD_LIMITS.text} name="process" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Washed" required /></Field>
               <datalist id="coffee-processing-options">
                 {coffeeProcessingOptions.map((option) => <option key={option} value={option} />)}
               </datalist>
-              <Field label="Roast level"><select defaultValue={editingBean?.roastLevel ?? ''} name="roastLevel" required><option value="">Choose roast</option><option>Ultra light</option><option>Light</option><option>Light-medium</option><option>Medium</option><option>Medium-dark</option><option>Dark</option></select></Field>
               <Field label="Roaster"><input defaultValue={editingBean?.roaster ?? ''} maxLength={FIELD_LIMITS.text} name="roaster" placeholder="e.g. September Coffee" required /></Field>
               <Field label="Bag name"><input defaultValue={editingBean?.name ?? ''} maxLength={FIELD_LIMITS.text} name="name" onChange={() => { manualBeanName.current = true }} placeholder="Generated from origin and processing" required /></Field>
-              <Field label="Tasting notes"><TagInput initialValues={editingBean?.notes ?? []} name="notes" placeholder="Type a tasting note (Enter or comma to add)" required={false} suggestions={coffeeTastingNoteSuggestions} /></Field>
+              <Field label="Tasting notes" optional><TagInput initialValues={editingBean?.notes ?? []} name="notes" placeholder="Type a tasting note (Enter or comma to add)" required={false} suggestions={coffeeTastingNoteSuggestions} /></Field>
               <div className="form-row two-col">
                 <Field label="Price" unit={data.currency}><input defaultValue={editingBean?.price ?? 25} max={FIELD_LIMITS.coffeeBagPrice} min="0" name="price" placeholder="25.00" required step="0.01" type="number" /></Field>
                 <Field label="Bag weight" unit="g"><input defaultValue={editingBean?.weightG ?? 250} max={FIELD_LIMITS.coffeeBagWeightG} min="1" name="weightG" placeholder="250" required type="number" /></Field>
               </div>
-              <Field label="Purchase on"><input defaultValue={editingBean?.purchasedAt ?? dateInputValue()} name="purchasedAt" type="date" /></Field>
-              <Field label="Storage method"><input defaultValue={editingBean?.storage ?? data.beans[0]?.storage ?? ''} maxLength={FIELD_LIMITS.text} name="storage" placeholder="Airtight canister, freezer..." /></Field>
-              <Field label="Additional remarks"><textarea defaultValue={editingBean?.remarks ?? ''} maxLength={FIELD_LIMITS.longText} name="remarks" placeholder="Anything else to remember about this bag?" rows={2} /></Field>
+              <Field label="Roast date"><input defaultValue={editingBean?.roastedAt ?? ''} name="roastedAt" required type="date" /></Field>
+              <Field label="Storage method"><input defaultValue={editingBean?.storage ?? data.beans[0]?.storage ?? ''} maxLength={FIELD_LIMITS.text} name="storage" placeholder="Airtight canister, freezer..." required /></Field>
+              <Field label="Additional remarks" optional><textarea defaultValue={editingBean?.remarks ?? ''} maxLength={FIELD_LIMITS.longText} name="remarks" placeholder="Anything else to remember about this bag?" rows={2} /></Field>
               <FormActions onCancel={closeModal} submitLabel={editingBean ? 'Save changes' : 'Add to shelf'} />
             </form>
           )}
@@ -1658,8 +1709,8 @@ function JournalApp({
           {modal === 'recipe' && (
             <form className="form-grid" onSubmit={saveRecipe}>
               <Field label="Recipe name"><input autoFocus defaultValue={editingRecipe?.name ?? ''} maxLength={FIELD_LIMITS.text} name="name" placeholder="My morning pour over" required /></Field>
-              <Field label="Description"><textarea defaultValue={editingRecipe?.description ?? ''} maxLength={FIELD_LIMITS.longText} name="description" placeholder="A short note about this recipe..." rows={2} /></Field>
-              <Field label="Brew instructions"><textarea defaultValue={editingRecipe?.instructions ?? ''} maxLength={FIELD_LIMITS.recipeInstructions} name="instructions" placeholder={'Rinse filter and preheat brewer\nBloom with 45 g water for 30 seconds\nPour to 250 g in slow circles'} rows={5} /></Field>
+              <Field label="Description" optional><textarea defaultValue={editingRecipe?.description ?? ''} maxLength={FIELD_LIMITS.longText} name="description" placeholder="A short note about this recipe..." rows={2} /></Field>
+              <Field label="Brew instructions" optional><textarea defaultValue={editingRecipe?.instructions ?? ''} maxLength={FIELD_LIMITS.recipeInstructions} name="instructions" placeholder={'Rinse filter and preheat brewer\nBloom with 45 g water for 30 seconds\nPour to 250 g in slow circles'} rows={5} /></Field>
               <FormActions onCancel={closeModal} submitLabel={editingRecipe ? 'Save changes' : 'Save recipe'} />
             </form>
           )}
@@ -1667,8 +1718,8 @@ function JournalApp({
           {modal === 'equipment' && (
             <form className="form-grid" onSubmit={saveEquipmentItem}>
               <Field label={`${equipmentItemLabel(selectedEquipmentKind)} name`}><input autoFocus defaultValue={editingEquipment?.name ?? ''} maxLength={FIELD_LIMITS.text} name="name" placeholder={equipmentExamples[selectedEquipmentKind]} required /></Field>
-              <Field label="Purchase price" unit={data.currency}><input defaultValue={editingEquipment?.price ?? ''} max={FIELD_LIMITS.equipmentPrice} min="0" name="price" placeholder="0.00" step="0.01" type="number" /></Field>
-              <Field label="Purchase date"><input defaultValue={editingEquipment?.purchasedAt ?? ''} name="purchasedAt" type="date" /></Field>
+              <Field label="Purchase price" optional unit={data.currency}><input defaultValue={editingEquipment?.price ?? ''} max={FIELD_LIMITS.equipmentPrice} min="0" name="price" placeholder="0.00" step="0.01" type="number" /></Field>
+              <Field label="Purchase date" optional><input defaultValue={editingEquipment?.purchasedAt ?? ''} name="purchasedAt" type="date" /></Field>
               <p className="form-hint">Gear profiles are built from your saved items.</p>
               <FormActions onCancel={closeModal} submitLabel={editingEquipment ? 'Save changes' : `Add ${equipmentItemLabel(selectedEquipmentKind).toLowerCase()}`} />
             </form>
@@ -1753,8 +1804,8 @@ function CoffeeCard({
   return (
     <article className={`coffee-card coffee-${bean.color}${bean.finished ? ' coffee-card-finished' : ''}`}>
       <button aria-label={`Open ${bean.name}, ${brewCount} brews`} className="coffee-card-open" onClick={onOpen} type="button">
-        <div className="coffee-card-top"><span className="coffee-badge">{bean.roastLevel || '—'}</span><span className="bag-brew-count">{brewCount} {brewCount === 1 ? 'brew' : 'brews'}</span></div>
-        <div className="coffee-card-copy"><span className="coffee-roaster">{bean.roaster}</span><h3>{bean.name}</h3><p>{[bean.country, bean.region].filter(Boolean).join(' · ') || '—'}</p><div className="tasting-preview">{bean.notes.slice(0, 3).map((note) => <span key={note}>{note}</span>)}</div></div>
+        <div className="coffee-card-top"><span className="coffee-badge">{bean.roastedAt ? `Roasted ${formatDate(bean.roastedAt, { month: 'short', day: 'numeric', year: 'numeric' })}` : 'Roast date not set'}</span><span className="bag-brew-count">{brewCount} {brewCount === 1 ? 'brew' : 'brews'}</span></div>
+        <div className="coffee-card-copy"><span className="coffee-roaster">{bean.roaster}</span><h3>{bean.name}</h3><div className="tasting-preview">{bean.notes.slice(0, 3).map((note) => <span key={note}>{note}</span>)}</div></div>
         <div className="coffee-card-bottom"><span className="bag-weight">{bean.weightG} g bag</span><span className="remaining-tag">{bean.finished ? 'Finished' : `${bean.remainingG}g left`}</span></div>
         <div className="bean-progress"><span style={{ width: `${bean.finished ? 0 : percent}%` }} /></div>
       </button>
@@ -1976,6 +2027,7 @@ function CountryRegionFields({
           name="region"
           onChange={(event) => updateGeneratedName(event.currentTarget.form)}
           placeholder="Huila"
+          required
         />
       </Field>
       <datalist id="coffee-region-options">
@@ -1985,8 +2037,8 @@ function CountryRegionFields({
   )
 }
 
-function Field({ label, unit, hint, required = false, children }: { label: string; unit?: string; hint?: string; required?: boolean; children: ReactNode }) {
-  return <label className={`field${required ? ' field-required' : ''}`}><span className="field-label">{label}{hint && <span className="field-hint">{hint}</span>}{unit && <span className="field-unit">{unit}</span>}</span>{children}</label>
+function Field({ label, unit, hint, optional = false, children }: { label: string; unit?: string; hint?: string; optional?: boolean; children: ReactNode }) {
+  return <label className={`field${optional ? ' field-optional' : ''}`}><span className="field-label">{label}{hint && <span className="field-hint">{hint}</span>}{unit && <span className="field-unit">{unit}</span>}</span>{children}</label>
 }
 
 function FormActions({ onCancel, submitLabel }: { onCancel: () => void; submitLabel: string }) {

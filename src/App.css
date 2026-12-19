@@ -283,9 +283,9 @@ h1, h2, h3, p { margin-top: 0; }
 .drawdown-input span { position: absolute; right: 9px; color: #a0a49a; font-size: 8px; pointer-events: none; }
 .field { position: relative; display: grid; min-width: 0; gap: 6px; }
 .field-label { display: flex; align-items: baseline; gap: 7px; color: #5f685b; font-size: 9px; font-weight: 600; }
-.field .field-label::after { margin-left: auto; color: #8d9389; content: "Optional"; font-size: 8px; font-weight: 400; white-space: nowrap; }
-.field:has([required]) .field-label::after, .field.field-required .field-label::after { color: #64715e; content: "Required"; }
-.field:has(:invalid) .field-label::after { color: #b42318 !important; }
+.field.field-optional .field-label::after { margin-left: auto; color: #8d9389; content: "Optional"; font-size: 8px; font-weight: 400; white-space: nowrap; }
+.field.field-optional .field-unit { margin-left: 0; }
+.field.field-optional:has(:invalid) .field-label::after { color: #b42318 !important; }
 .range-inputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .tag-input-control { display: grid; gap: 7px; }
 .tag-input-chips { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -310,7 +310,10 @@ h1, h2, h3, p { margin-top: 0; }
 .ratio-preview small { margin-left: auto; color: #a0a59a; font-size: 8px; }
 .wheel-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 8px; padding: 11px; border: 1px solid #e9ebe5; border-radius: 7px; background: #fff; }
 .wheel-group { min-width: 0; }
+.wheel-group:not(.wheel-group-main-tastes) { padding: 8px; border: 1px solid color-mix(in srgb, var(--note-color) 28%, #e9ebe5); border-radius: 6px; background: color-mix(in srgb, var(--note-color) 4%, white); }
+.wheel-group-main-tastes { grid-column: 1 / -1; padding-bottom: 9px; border-bottom: 1px solid #e9ebe5; }
 .wheel-category { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; color: #697264; font-size: 8px; font-weight: 600; }
+.wheel-category-hint { margin-left: auto; color: #a2a69d; font-size: 8px; font-weight: 400; }
 .wheel-dot { width: 7px; height: 7px; border-radius: 50%; }
 .wheel-notes { display: flex; flex-wrap: wrap; gap: 4px; }
 .note-chip { display: inline-flex; align-items: center; gap: 3px; min-height: 23px; padding: 3px 6px; border: 1px solid color-mix(in srgb, var(--note-color) 45%, white); border-radius: 5px; color: #81877d; background: color-mix(in srgb, var(--note-color) 8%, white); font-size: 8px; }
