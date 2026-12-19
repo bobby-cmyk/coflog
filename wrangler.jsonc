@@ -7,7 +7,7 @@
     {
       "binding": "DB",
       "database_name": "cofger-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "d6202e4e-440f-492a-a532-d1917aa10fb2",
       "migrations_dir": "migrations"
     }
   ]
