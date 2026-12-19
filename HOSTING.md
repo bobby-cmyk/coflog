@@ -40,7 +40,19 @@ In the Cloudflare dashboard:
 4. Set the build command to `npm run build` and the build output directory to `dist`.
 5. Deploy the project.
 
-The Pages Functions in `functions/` and the D1 binding in `wrangler.jsonc` provide the API and database connection. Keep that Wrangler configuration as the source of truth for the binding.
+This project uses `wrangler.jsonc` to configure the Pages build output and the `DB` D1 binding. Use Cloudflare Pages' **V2 build system**, which is required for Pages to apply configuration from a Wrangler file. Keep the Wrangler file as the source of truth for the D1 binding; avoid configuring a conflicting `DB` binding in the dashboard.
+
+The current configuration points production and preview deployments at the same D1 database. If you plan to test writes in preview deployments, create a separate preview database and configure a preview binding before deploying them. Otherwise, preview activity can change production journal data.
+
+Before deploying, run the checks locally:
+
+```sh
+npm test
+npm run lint
+npm run build
+```
+
+The Pages build command above runs the build, but does not run the test suite or linter.
 
 Alternatively, after creating the Pages project named `cofger`, you can deploy from the project directory with:
 
