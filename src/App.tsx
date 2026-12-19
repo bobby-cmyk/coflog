@@ -613,13 +613,14 @@ function JournalApp({
     : undefined
   const missingEquipmentKinds = equipmentKinds.filter((kind) => !data.equipment.some((item) => item.type === kind))
   const setupSteps = [
-    { id: 'equipment' as const, label: 'Gear', complete: missingEquipmentKinds.length === 0, detail: `${equipmentKinds.length - missingEquipmentKinds.length}/${equipmentKinds.length} types` },
-    { id: 'profile' as const, label: 'Profile', complete: data.profiles.length > 0, detail: data.profiles.length ? `${data.profiles.length} saved` : 'Add one' },
-    { id: 'recipes' as const, label: 'Recipes', complete: data.recipes.length > 0, detail: data.recipes.length ? `${data.recipes.length} saved` : 'Add one' },
-    { id: 'water' as const, label: 'Water', complete: data.waters.length > 0, detail: data.waters.length ? `${data.waters.length} saved` : 'Add one' },
-    { id: 'bags' as const, label: 'Coffee bags', complete: data.beans.length > 0, detail: data.beans.length ? `${data.beans.length} saved` : 'Add one' },
+    { id: 'equipment' as const, label: 'Gear', instruction: 'Add a brewer, kettle, grinder, and scale.', complete: missingEquipmentKinds.length === 0 },
+    { id: 'profile' as const, label: 'Gear profile', instruction: "Choose the gear you'll use for your brews.", complete: data.profiles.length > 0 },
+    { id: 'recipes' as const, label: 'Recipe', instruction: 'Save the method and steps you want to follow.', complete: data.recipes.length > 0 },
+    { id: 'water' as const, label: 'Water', instruction: 'Add the water you brew with.', complete: data.waters.length > 0 },
+    { id: 'bags' as const, label: 'Coffee beans', instruction: 'Add the beans you want to brew.', complete: data.beans.length > 0 },
   ]
   const completedSetupSteps = setupSteps.filter((step) => step.complete).length
+  const nextSetupStepIndex = setupSteps.findIndex((step) => !step.complete)
 
   const sortedBrews = useMemo(
     () => [...data.brews].sort((a, b) => b.brewedAt.localeCompare(a.brewedAt)),
@@ -1398,33 +1399,37 @@ function JournalApp({
                 {completedSetupSteps < setupSteps.length && <section aria-labelledby="setup-progress-title" className="setup-progress">
                   <div className="setup-progress-heading">
                     <div>
-                      <h2 id="setup-progress-title">Brew setup</h2>
-                      <p>Add your gear, create a gear profile and recipe, save your water, then add a coffee bag. You’ll be ready to log your first brew.</p>
+                      <h2 id="setup-progress-title">Getting started</h2>
+                      <p>Complete these steps to log your first brew.</p>
                     </div>
-                    <strong>{completedSetupSteps}/{setupSteps.length}</strong>
+                    <strong>{completedSetupSteps} of {setupSteps.length} complete</strong>
                   </div>
                   <div
-                    aria-label="Brew setup progress"
+                    aria-label="Getting started progress"
                     aria-valuemax={setupSteps.length}
                     aria-valuemin={0}
                     aria-valuenow={completedSetupSteps}
+                    aria-valuetext={`${completedSetupSteps} of ${setupSteps.length} steps complete`}
                     className="setup-progress-track"
                     role="progressbar"
                   >
                     <span style={{ width: `${(completedSetupSteps / setupSteps.length) * 100}%` }} />
                   </div>
                   <div className="setup-progress-steps">
-                    {setupSteps.map((step) => (
+                    {setupSteps.map((step, index) => (
                       <button
-                        aria-label={`${step.label}: ${step.complete ? 'complete' : 'needs setup'}`}
-                        className={`setup-progress-step${step.complete ? ' is-complete' : ''}`}
+                        aria-label={`Step ${index + 1} of ${setupSteps.length}: ${step.label}. ${step.instruction} ${step.complete ? 'Complete' : 'Needs setup'}`}
+                        className={`setup-progress-step${step.complete ? ' is-complete' : ''}${index === nextSetupStepIndex ? ' is-next' : ''}`}
                         key={step.id}
                         onClick={() => openSetupStep(step.id)}
                         type="button"
                       >
-                        <span aria-hidden="true" className="setup-progress-mark">{step.complete ? '✓' : '!'}</span>
-                        <span className="setup-progress-label">{step.label}</span>
-                        <small>{step.detail}</small>
+                        <span aria-hidden="true" className="setup-progress-mark">{step.complete ? '✓' : index + 1}</span>
+                        <span className="setup-progress-copy">
+                          <span className="setup-progress-label">{step.label}</span>
+                          <small>{step.instruction}</small>
+                        </span>
+                        <span className="setup-progress-action">{step.complete ? 'Done' : <ArrowRight aria-hidden="true" size={16} />}</span>
                       </button>
                     ))}
                   </div>
@@ -1441,12 +1446,18 @@ function JournalApp({
         {activeSection === 'water' && (
           <div className="page-content">
             <PageTitle incomplete={!data.waters.length} title="Water" action={<button className="button button-dark" onClick={() => openModal('water')} type="button">Add water</button>} />
-            <section aria-label="Saved water" className="panel water-panel">
-              <div className="water-list">
-                {data.waters.map((water) => <button aria-label={`View ${water.name} water details`} className="water-row water-row-button" key={water.id} onClick={() => openRecordDetails({ kind: 'water', id: water.id })} type="button"><span><strong>{water.name}</strong></span></button>)}
-                {!data.waters.length && <EmptyState title="No water saved" text="Add water to use in a brew." />}
-              </div>
-            </section>
+            {data.waters.length ? (
+              <section aria-label="Saved water" className="panel water-panel">
+                <div className="water-list">
+                  {data.waters.map((water) => <button aria-label={`View ${water.name} water details`} className="water-row water-row-button" key={water.id} onClick={() => openRecordDetails({ kind: 'water', id: water.id })} type="button"><span><strong>{water.name}</strong></span></button>)}
+                </div>
+              </section>
+            ) : (
+              <section aria-label="Saved water" className="panel empty-panel water-empty-panel">
+                <EmptyState title="No water saved" text="Add water to use in a brew." />
+                <button className="button button-dark" onClick={() => openModal('water')} type="button">Add water</button>
+              </section>
+            )}
           </div>
         )}
 
