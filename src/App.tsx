@@ -2399,17 +2399,25 @@ function AuthPage({
   return (
     <main className="auth-page">
       <section className="auth-card">
+        <div className="auth-brand">
+          <strong className="auth-brand-name">cofger</strong>
+          <p className="auth-tagline">Coffee logger for home brewers.</p>
+        </div>
         {loading ? (
-          <h1>Loading…</h1>
+          <>
+            <h1>Opening your journal</h1>
+            <p className="auth-copy">Checking your sign-in…</p>
+          </>
         ) : onRetry ? (
           <>
-            <h1>Connection error</h1>
+            <h1>Connection issue</h1>
             <p className="auth-copy">{error}</p>
             <button className="button button-dark auth-submit" onClick={onRetry} type="button">Retry</button>
           </>
         ) : linkToken ? (
           <>
-            <h1>Confirm sign in</h1>
+            <h1>Confirm your sign-in</h1>
+            <p className="auth-copy">Continue to your coffee journal.</p>
             {error && <p className="auth-message error" role="alert">{error}</p>}
             <button className="button button-dark auth-submit" disabled={busy} onClick={onVerify} type="button">
               {busy ? 'Signing in…' : 'Sign in'}
@@ -2419,6 +2427,11 @@ function AuthPage({
         ) : (
           <>
             <h1>Sign in</h1>
+            <p className="auth-copy">
+              {import.meta.env.DEV
+                ? 'Enter your email to open your local coffee journal.'
+                : "Enter your email and we'll send a one-time link to sign in or get started."}
+            </p>
             <form className="auth-form" onSubmit={onRequestLink}>
               <label className="field">
                 <span className="field-label">Email</span>
@@ -2427,9 +2440,14 @@ function AuthPage({
               {error && <p className="auth-message error" role="alert">{error}</p>}
               {notice && <p className="auth-message success" role="status">{notice}</p>}
               <button className="button button-dark auth-submit" disabled={busy} type="submit">
-                {busy ? (import.meta.env.DEV ? 'Opening…' : 'Sending…') : (import.meta.env.DEV ? 'Open journal' : 'Send link')}
+                {busy ? (import.meta.env.DEV ? 'Opening…' : 'Sending link…') : (import.meta.env.DEV ? 'Open journal' : 'Send one-time link')}
               </button>
             </form>
+            <p className="auth-footnote">
+              {import.meta.env.DEV
+                ? 'Local sign-in is enabled for development.'
+                : 'No password needed. The link can only be used once.'}
+            </p>
           </>
         )}
       </section>

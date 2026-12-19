@@ -911,3 +911,100 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   border: 1px solid var(--journal-card-border);
   background: #fff;
 }
+
+.auth-page {
+  padding: clamp(20px, 5vw, 56px);
+  background: #f7f7f3 !important;
+}
+
+.auth-page .auth-card {
+  width: min(100%, 410px);
+  padding: 34px;
+  border: 1px solid #dfe1da !important;
+  background: #fff !important;
+}
+
+.auth-brand {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  margin-bottom: 30px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #e7e8e2;
+}
+
+.auth-brand-name {
+  color: #111;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -.7px;
+  line-height: 1.1;
+}
+
+.auth-page .auth-tagline,
+.auth-page .auth-copy,
+.auth-page .auth-footnote {
+  color: #686e65 !important;
+}
+
+.auth-tagline {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.auth-page .auth-card h1 {
+  margin-bottom: 9px;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.auth-page .auth-copy {
+  margin-bottom: 23px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.auth-page .auth-form {
+  gap: 14px;
+}
+
+.auth-page .auth-form .field-label {
+  color: #353a34 !important;
+  font-size: 11px;
+}
+
+.auth-page .auth-form .field input {
+  min-height: 46px;
+  padding: 11px 12px;
+  border: 1px solid #bfc2ba;
+  font-size: 13px;
+}
+
+.auth-page .auth-submit {
+  min-height: 46px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.auth-page .auth-footnote {
+  margin: 15px 0 0;
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@media (max-width: 540px) {
+  .auth-page {
+    padding: 20px 16px;
+  }
+
+  .auth-page .auth-card {
+    padding: 28px 22px;
+  }
+
+  .auth-brand {
+    margin-bottom: 26px;
+    padding-bottom: 20px;
+  }
+}
