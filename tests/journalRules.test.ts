@@ -1,9 +1,49 @@
 import { describe, expect, it } from 'vitest'
 import {
   canSelectMainTasteNote,
+  getLatestBrew,
   getDefaultBeanId,
   hasValidMainTasteSelection,
 } from '../src/journalRules'
+
+const brew = (id: string, brewedAt: string) => ({
+  id,
+  brewedAt,
+  beanId: 'bean-1',
+  waterId: `water-${id}`,
+  recipeId: 'recipe-1',
+  profileId: 'profile-1',
+  beansG: 15,
+  waterG: 250,
+  temperatureC: 92,
+  drawdownSeconds: 180,
+  grindSize: null,
+  notes: [],
+  comments: '',
+  rating: 4,
+  nextSteps: '',
+})
+
+describe('getLatestBrew', () => {
+  it('returns undefined when there are no brews', () => {
+    expect(getLatestBrew([])).toBeUndefined()
+  })
+
+  it('returns the newest brew regardless of input order', () => {
+    const olderBrew = brew('older', '2026-12-01')
+    const newerBrew = brew('newer', '2026-12-03')
+
+    expect(getLatestBrew([newerBrew, olderBrew])).toBe(newerBrew)
+    expect(getLatestBrew([olderBrew, newerBrew])).toBe(newerBrew)
+  })
+
+  it('keeps the first brew when timestamps are equal', () => {
+    const firstBrew = brew('first', '2026-12-03T08:00:00Z')
+    const secondBrew = brew('second', '2026-12-03T08:00:00Z')
+
+    expect(getLatestBrew([firstBrew, secondBrew])).toBe(firstBrew)
+  })
+})
 
 describe('getDefaultBeanId', () => {
   const brewableBeanIds = ['bag-selected', 'bag-last-used', 'bag-first']

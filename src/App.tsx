@@ -23,6 +23,7 @@ import {
 import { coffeeOriginRegions, estimateCoffeeOriginElevation } from './coffeeOrigins'
 import {
   canSelectMainTasteNote,
+  getLatestBrew,
   getDefaultBeanId,
   hasValidMainTasteSelection,
 } from './journalRules'
@@ -89,13 +90,6 @@ function KettleIcon({ size }: { size: number }) {
 
 type JournalUser = { id: string; email: string }
 type AppStatus = 'loading' | 'signed-out' | 'error' | 'importing' | 'ready'
-
-function getLatestBrew(brews: Brew[]) {
-  return brews.reduce<Brew | undefined>(
-    (latest, brew) => !latest || brew.brewedAt.localeCompare(latest.brewedAt) > 0 ? brew : latest,
-    undefined,
-  )
-}
 
 const STORAGE_KEY = 'cofger.v1'
 const LOCAL_OWNER_KEY = 'cofger.v1.owner'
@@ -626,10 +620,10 @@ function JournalApp({
     () => [...data.brews].sort((a, b) => b.brewedAt.localeCompare(a.brewedAt)),
     [data.brews],
   )
-  const previousBrew = sortedBrews[0]
+  const previousBrew = getLatestBrew(data.brews)
   const defaultBrew = editingBrew ?? previousBrew
-  const defaultBrewDose = defaultBrew?.beansG > 0 ? defaultBrew.beansG : 15
-  const defaultBrewWater = defaultBrew?.waterG > 0 ? defaultBrew.waterG : 250
+  const defaultBrewDose = defaultBrew && defaultBrew.beansG > 0 ? defaultBrew.beansG : 15
+  const defaultBrewWater = defaultBrew && defaultBrew.waterG > 0 ? defaultBrew.waterG : 250
   const defaultBrewTemperature = defaultBrew
     ? defaultBrew.temperatureC ? celsiusToDisplay(defaultBrew.temperatureC, data.temperatureUnit) : ''
     : celsiusToDisplay(93, data.temperatureUnit)
@@ -687,8 +681,8 @@ function JournalApp({
     setEditingRecord(edit ?? null)
     setBrewNotes((brewToEdit?.notes ?? []).map(normalizeTastingNote))
     setBrewRating(brewToEdit?.rating ?? 0)
-    setBrewDose(next === 'brew' && brewDefaults?.beansG > 0 ? brewDefaults.beansG : 15)
-    setBrewWater(next === 'brew' && brewDefaults?.waterG > 0 ? brewDefaults.waterG : 250)
+    setBrewDose(next === 'brew' && brewDefaults && brewDefaults.beansG > 0 ? brewDefaults.beansG : 15)
+    setBrewWater(next === 'brew' && brewDefaults && brewDefaults.waterG > 0 ? brewDefaults.waterG : 250)
     setModal(next)
   }
 
@@ -1449,7 +1443,22 @@ function JournalApp({
             {data.waters.length ? (
               <section aria-label="Saved water" className="panel water-panel">
                 <div className="water-list">
-                  {data.waters.map((water) => <button aria-label={`View ${water.name} water details`} className="water-row water-row-button" key={water.id} onClick={() => openRecordDetails({ kind: 'water', id: water.id })} type="button"><span><strong>{water.name}</strong></span></button>)}
+                  {data.waters.map((water) => (
+                    <button
+                      aria-label={`View ${water.name} water details`}
+                      className="water-row water-row-button"
+                      key={water.id}
+                      onClick={() => openRecordDetails({ kind: 'water', id: water.id })}
+                      type="button"
+                    >
+                      <span>
+                        <strong>{water.name}</strong>
+                        {water.id === previousBrew?.waterId && (
+                          <span className="recipe-card-footer"><span className="default-pill">Last used</span></span>
+                        )}
+                      </span>
+                    </button>
+                  ))}
                 </div>
               </section>
             ) : (
@@ -1649,29 +1658,27 @@ function JournalApp({
                   <span className="field-label" id="brew-descriptors-label">SCA descriptors <span className="field-hint">Choose all that apply</span></span>
                   <TastingWheel onChange={setBrewNotes} selected={brewNotes} />
                 </div>
-                <Field label="Notes"><textarea defaultValue={editingBrew?.comments ?? ''} maxLength={FIELD_LIMITS.longText} name="comments" placeholder="What stood out in this cup?" required rows={2} /></Field>
-                <div className="form-row two-col">
-                  <fieldset className="rating-field">
-                    <legend className="field-label">Rating</legend>
-                    <div className="rating-stars">
-                      {[1, 2, 3, 4, 5].map((rating) => (
-                        <label className={`rating-star${rating <= brewRating ? ' is-selected' : ''}`} key={rating}>
-                          <input
-                            aria-label={`${rating} star${rating === 1 ? '' : 's'}`}
-                            checked={brewRating === rating}
-                            name="rating"
-                            onChange={() => setBrewRating(rating)}
-                            required
-                            type="radio"
-                            value={rating}
-                          />
-                          <Star aria-hidden="true" fill={rating <= brewRating ? 'currentColor' : 'none'} size={21} />
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                  <Field label="Next time, I’ll..."><input defaultValue={editingBrew?.nextSteps ?? ''} maxLength={FIELD_LIMITS.longText} name="nextSteps" placeholder="Try a finer grind..." required /></Field>
-                </div>
+                <Field label="Notes" optional><textarea defaultValue={editingBrew?.comments ?? ''} maxLength={FIELD_LIMITS.longText} name="comments" placeholder="What stood out in this cup?" rows={4} /></Field>
+                <fieldset className="rating-field">
+                  <legend className="field-label">Rating</legend>
+                  <div className="rating-stars">
+                    {[1, 2, 3, 4, 5].map((rating) => (
+                      <label className={`rating-star${rating <= brewRating ? ' is-selected' : ''}`} key={rating}>
+                        <input
+                          aria-label={`${rating} star${rating === 1 ? '' : 's'}`}
+                          checked={brewRating === rating}
+                          name="rating"
+                          onChange={() => setBrewRating(rating)}
+                          required
+                          type="radio"
+                          value={rating}
+                        />
+                        <Star aria-hidden="true" fill={rating <= brewRating ? 'currentColor' : 'none'} size={21} />
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <Field label="Next time, I’ll..." optional><input defaultValue={editingBrew?.nextSteps ?? ''} maxLength={FIELD_LIMITS.longText} name="nextSteps" placeholder="Try a finer grind..." /></Field>
               </section>
               <FormActions onCancel={closeModal} submitLabel={editingBrew ? 'Save changes' : 'Save brew'} />
             </form>
@@ -1957,7 +1964,6 @@ function TagInput({ initialValues, name, placeholder, required = true, suggestio
         </span>
       ))}</div>}
       <input
-        autoComplete="off"
         list={suggestions.length ? `${name}-suggestions` : undefined}
         name={`${name}Entry`}
         onBlur={() => addValues(draft)}

@@ -1,3 +1,12 @@
+import type { Brew } from './model'
+
+export function getLatestBrew(brews: readonly Brew[]): Brew | undefined {
+  return brews.reduce<Brew | undefined>(
+    (latest, brew) => !latest || brew.brewedAt.localeCompare(latest.brewedAt) > 0 ? brew : latest,
+    undefined,
+  )
+}
+
 export function getDefaultBeanId({
   editingBeanId,
   selectedBeanId,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialData, type CoffeeBean } from '../src/model'
+import { initialData, type Brew, type CoffeeBean } from '../src/model'
 import { isAppData } from '../functions/api/journalValidation'
 
 const validBean: CoffeeBean = {
@@ -22,6 +22,24 @@ const validBean: CoffeeBean = {
   color: 'green',
 }
 
+const brewWithOptionalNotes: Brew = {
+  id: 'brew-1',
+  brewedAt: '2026-12-01',
+  beanId: 'bean-1',
+  waterId: 'water-1',
+  recipeId: 'recipe-1',
+  profileId: 'profile-1',
+  beansG: 15,
+  waterG: 250,
+  temperatureC: 92,
+  drawdownSeconds: 180,
+  grindSize: null,
+  notes: [],
+  comments: '',
+  rating: 4,
+  nextSteps: '',
+}
+
 describe('isAppData', () => {
   it('accepts empty journals and valid coffee bag records', () => {
     expect(isAppData(initialData())).toBe(true)
@@ -42,5 +60,9 @@ describe('isAppData', () => {
   it('rejects coffee bag records missing required collection fields', () => {
     const { notes: _notes, ...incompleteBean } = validBean
     expect(isAppData({ ...initialData(), beans: [incompleteBean] })).toBe(false)
+  })
+
+  it('accepts brews with blank optional comments and next steps', () => {
+    expect(isAppData({ ...initialData(), brews: [brewWithOptionalNotes] })).toBe(true)
   })
 })

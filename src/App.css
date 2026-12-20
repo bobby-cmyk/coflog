@@ -193,7 +193,7 @@ h1, h2, h3, p { margin-top: 0; }
 .water-row-button:hover { background: #fbfcf9; }
 .water-row-button:focus-visible { outline: 2px solid #aebda5; outline-offset: -2px; }
 .water-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; color: #6e9194; background: #edf3f2; }
-.water-row strong { color: #596256; font-size: 10px; font-weight: 600; }
+.water-row strong { margin: 5px 0; color: #3e493b; font-family: var(--serif); font-size: 22px; font-weight: 400; }
 .water-row > span { display: grid; min-width: 0; flex: 1; gap: 4px; }
 
 .setup-callout { display: flex; align-items: center; gap: 12px; margin: -5px 0 17px; padding: 13px 15px; border: 1px solid #e5e9df; border-radius: 8px; background: #f0f3ec; }
@@ -209,7 +209,8 @@ h1, h2, h3, p { margin-top: 0; }
 .recipe-icon { color: #9b8064; background: #f5eee6; }
 .gear-icon { color: #667b62; background: #edf2e9; }
 .setup-row > div { display: grid; min-width: 0; flex: 1; gap: 4px; }
-.setup-row strong, .profile-card-heading strong { color: #555f51; font-size: 10px; font-weight: 600; }
+.setup-row strong { color: #555f51; font-size: 10px; font-weight: 600; }
+.profile-card-heading strong { color: #555f51; font-size: 15px; font-weight: 600; }
 .setup-row small { overflow: hidden; color: #a1a59b; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .default-pill { padding: 4px 6px; border-radius: 4px; color: #84917c; background: #f0f3ed; font-size: 7px; letter-spacing: .6px; }
 .profile-card { padding: 12px 0; border-top: 1px solid #f0f1ec; }
@@ -220,7 +221,7 @@ h1, h2, h3, p { margin-top: 0; }
 .profile-card-heading strong { flex: 1; }
 .profile-card-footer { display: flex; margin: 9px 0 0 40px; }
 .gear-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 9px 0 0 40px; }
-.gear-tags span { padding: 4px 6px; border: 1px solid #eef0ea; border-radius: 4px; color: #848a80; background: #fbfcfa; font-size: 8px; }
+.gear-tags span { padding: 4px 6px; border: 1px solid #eef0ea; border-radius: 4px; color: #848a80; background: #fbfcfa; font-size: 10px; }
 .setup-add { margin-top: 6px; }
 .recipe-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 .recipe-card { min-width: 0; padding: 18px 20px; }
@@ -238,15 +239,15 @@ h1, h2, h3, p { margin-top: 0; }
 .gear-kind-heading > div { display: flex; flex: 1; align-items: center; gap: 9px; }
 .gear-kind-icon { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border-radius: 8px; color: #687862; background: #edf2e9; }
 .gear-kind-heading-copy > span:last-child { display: grid; }
-.gear-kind-heading-copy strong { color: #52604e; font-size: 10px; font-weight: 600; }
+.gear-kind-heading-copy strong { color: #52604e; font-size: 13px; font-weight: 600; }
 .gear-kind-heading .round-link { width: 26px; height: 26px; }
 .gear-item-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0 0; border-top: 1px solid #f0f1ec; }
 .gear-item-button { width: 100%; border-right: 0; border-bottom: 0; border-left: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .gear-item-button:hover { background: #fbfcf9; }
 .gear-item-button:focus-visible { outline: 2px solid #aebda5; outline-offset: -2px; }
 .gear-item-button > span:first-child { min-width: 0; flex: 1; }
-.gear-item-row strong { overflow: hidden; color: #626b5e; font-size: 9px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.gear-empty { margin: 5px 0 0; color: #a2a69d; font-size: 9px; }
+.gear-item-row strong { overflow: hidden; color: #626b5e; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.gear-empty { margin: 5px 0 0; color: #a2a69d; font-size: 11px; }
 .profile-section { margin-top: 14px; padding: 18px 20px; }
 .profile-section .panel-heading { align-items: center; }
 .profile-section .panel-heading p { margin: 5px 0 0; color: #9ba096; font-size: 9px; }
@@ -304,6 +305,7 @@ h1, h2, h3, p { margin-top: 0; }
 .field input[type="date"] { max-width: 100%; }
 .field input::placeholder, .field textarea::placeholder { color: #b1b4ac; }
 .field textarea { min-height: 65px; resize: vertical; }
+.brew-form textarea[name="comments"] { min-height: 120px; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: #aab9a3; box-shadow: 0 0 0 3px rgba(128,148,118,.1); }
 .locked-choice { display: flex; min-height: 36px; align-items: center; gap: 7px; padding: 8px 10px; border: 1px solid #e5e7df; border-radius: 6px; color: #64715e; background: #f3f5f0; font-size: 10px; }
 .ratio-preview { display: flex; align-items: center; gap: 9px; padding: 9px 11px; border: 1px solid #ebeee6; border-radius: 6px; background: #f5f7f2; }
@@ -452,7 +454,7 @@ h1, h2, h3, p { margin-top: 0; }
   .field input, .field select, .field textarea { min-height: 44px; font-size: 16px; }
   .wheel-groups { gap: 9px 6px; padding: 9px; }
   .note-chip { min-height: 24px; padding: 3px 5px; font-size: 7px; }
-  .brew-form textarea[name="comments"] { min-height: 76px; }
+  .brew-form textarea[name="comments"] { min-height: 120px; }
   .form-actions { position: sticky; bottom: -17px; padding: 10px 0 calc(0px + env(safe-area-inset-bottom)); background: #fbfbf8; }
   .toast { right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); left: 12px; justify-content: center; }
   .storage-warning { margin: 10px 17px 0; }
@@ -1068,13 +1070,14 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   .rating-stars { min-height: 44px; }
   .modal-header h2 { font-size: 22px; }
   .modal-header p { font-size: 13px; }
-  .setup-callout strong, .setup-row strong, .profile-card-heading strong,
-  .gear-kind-heading-copy strong, .water-row strong { font-size: 13px; }
+  .setup-callout strong, .setup-row strong { font-size: 13px; }
+  .profile-card-heading strong { font-size: 15px; }
+  .gear-kind-heading-copy strong { font-size: 13px; }
   .setup-callout p, .setup-row small, .profile-section .panel-heading p,
   .gear-empty, .recipe-description, .recipe-requirement, .profile-requirement { font-size: 12px; }
   .gear-tags span { font-size: 11px; }
-  .recipe-card h2 { font-size: 21px; }
-  .gear-item-row strong { font-size: 12px; }
+  .recipe-card h2, .water-row strong { font-size: 21px; }
+  .gear-item-row strong { font-size: 14px; }
   .setup-progress-heading { align-items: flex-start; flex-direction: column; gap: 6px; }
   .setup-progress-heading h2 { font-size: 18px; }
   .setup-progress-heading p, .setup-progress-step small { font-size: 13px; }
