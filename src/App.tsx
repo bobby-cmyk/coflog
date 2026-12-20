@@ -1441,25 +1441,21 @@ function JournalApp({
           <div className="page-content">
             <PageTitle incomplete={!data.waters.length} title="Water" action={<button className="button button-dark" onClick={() => openModal('water')} type="button">Add water</button>} />
             {data.waters.length ? (
-              <section aria-label="Saved water" className="panel water-panel">
-                <div className="water-list">
-                  {data.waters.map((water) => (
-                    <button
-                      aria-label={`View ${water.name} water details`}
-                      className="water-row water-row-button"
-                      key={water.id}
-                      onClick={() => openRecordDetails({ kind: 'water', id: water.id })}
-                      type="button"
-                    >
-                      <span>
-                        <strong>{water.name}</strong>
-                        {water.id === previousBrew?.waterId && (
-                          <span className="recipe-card-footer"><span className="default-pill">Last used</span></span>
-                        )}
-                      </span>
-                    </button>
-                  ))}
-                </div>
+              <section aria-label="Saved water" className="recipe-grid">
+                {data.waters.map((water) => (
+                  <button
+                    aria-label={`View ${water.name} water details`}
+                    className="panel recipe-card recipe-card-button"
+                    key={water.id}
+                    onClick={() => openRecordDetails({ kind: 'water', id: water.id })}
+                    type="button"
+                  >
+                    <h2>{water.name}</h2>
+                    {water.id === previousBrew?.waterId && (
+                      <span className="recipe-card-footer"><span className="default-pill">Last used</span></span>
+                    )}
+                  </button>
+                ))}
               </section>
             ) : (
               <section aria-label="Saved water" className="panel empty-panel water-empty-panel">

@@ -193,7 +193,6 @@ h1, h2, h3, p { margin-top: 0; }
 .water-row-button:hover { background: #fbfcf9; }
 .water-row-button:focus-visible { outline: 2px solid #aebda5; outline-offset: -2px; }
 .water-icon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 8px; color: #6e9194; background: #edf3f2; }
-.water-row strong { margin: 5px 0; color: #3e493b; font-family: var(--serif); font-size: 22px; font-weight: 400; }
 .water-row > span { display: grid; min-width: 0; flex: 1; gap: 4px; }
 
 .setup-callout { display: flex; align-items: center; gap: 12px; margin: -5px 0 17px; padding: 13px 15px; border: 1px solid #e5e9df; border-radius: 8px; background: #f0f3ec; }
@@ -1076,7 +1075,7 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   .setup-callout p, .setup-row small, .profile-section .panel-heading p,
   .gear-empty, .recipe-description, .recipe-requirement, .profile-requirement { font-size: 12px; }
   .gear-tags span { font-size: 11px; }
-  .recipe-card h2, .water-row strong { font-size: 21px; }
+  .recipe-card h2 { font-size: 21px; }
   .gear-item-row strong { font-size: 14px; }
   .setup-progress-heading { align-items: flex-start; flex-direction: column; gap: 6px; }
   .setup-progress-heading h2 { font-size: 18px; }
