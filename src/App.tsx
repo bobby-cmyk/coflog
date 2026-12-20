@@ -2484,7 +2484,31 @@ function AuthPage({
   onVerifyCode?: (event: FormEvent<HTMLFormElement>) => void
   onRetry?: () => void
 }) {
-  const codeInputRef = useRef<HTMLInputElement>(null)
+  const codeInputRefs = useRef<Array<HTMLInputElement | null>>([])
+  const pendingCodeFocus = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (pendingCodeFocus.current === null) return
+    codeInputRefs.current[pendingCodeFocus.current]?.focus()
+    pendingCodeFocus.current = null
+  }, [loginCode])
+
+  function updateCodeDigit(index: number, value: string) {
+    const digits = value.replace(/\D/g, '')
+    if (!digits) {
+      onLoginCodeChange?.(`${loginCode.slice(0, index)}${loginCode.slice(index + 1)}`)
+      return
+    }
+
+    const nextCode = `${loginCode.slice(0, index)}${digits}${loginCode.slice(index + digits.length)}`.slice(0, 6)
+    const nextIndex = Math.min(index + digits.length, 5)
+    if (nextCode === loginCode) {
+      codeInputRefs.current[nextIndex]?.focus()
+      return
+    }
+    pendingCodeFocus.current = nextIndex
+    onLoginCodeChange?.(nextCode)
+  }
 
   return (
     <main className="auth-page">
@@ -2529,30 +2553,53 @@ function AuthPage({
               <>
                 <div className="auth-divider" role="separator" aria-label="or">OR</div>
                 <form className="auth-form auth-code-form" onSubmit={onVerifyCode}>
-                  <label className="field">
-                    <span className="field-label">One-time code</span>
-                    <span className="auth-code-entry" onClick={() => codeInputRef.current?.focus()}>
-                      <span className="auth-code-slots" aria-hidden="true">
-                        {Array.from({ length: 6 }, (_, index) => (
-                          <span className="auth-code-slot" key={index}>{loginCode[index] ?? ''}</span>
-                        ))}
-                      </span>
-                      <input
-                        autoComplete="one-time-code"
-                        className="auth-code-native-input"
-                        id="login-code"
-                        inputMode="numeric"
-                        maxLength={6}
-                        name="code"
-                        onChange={(event) => onLoginCodeChange?.(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                        pattern="\d{6}"
-                        ref={codeInputRef}
-                        required
-                        type="text"
-                        value={loginCode}
-                      />
-                    </span>
-                  </label>
+                  <div className="field">
+                    <span className="field-label" id="login-code-label">One-time code</span>
+                    <div aria-labelledby="login-code-label" className="auth-code-entry" role="group">
+                      {Array.from({ length: 6 }, (_, index) => (
+                        <input
+                          aria-label={`Digit ${index + 1} of 6`}
+                          autoComplete={index === 0 ? 'one-time-code' : 'off'}
+                          className="auth-code-slot"
+                          disabled={busy}
+                          id={`login-code-${index + 1}`}
+                          inputMode="numeric"
+                          key={index}
+                          maxLength={6}
+                          name={`code-${index + 1}`}
+                          onChange={(event) => updateCodeDigit(index, event.target.value)}
+                          onFocus={(event) => {
+                            if (index > loginCode.length) {
+                              codeInputRefs.current[loginCode.length]?.focus()
+                              return
+                            }
+                            event.currentTarget.select()
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Backspace') {
+                              event.preventDefault()
+                              const removeIndex = index < loginCode.length ? index : index - 1
+                              if (removeIndex >= 0) {
+                                onLoginCodeChange?.(`${loginCode.slice(0, removeIndex)}${loginCode.slice(removeIndex + 1)}`)
+                                codeInputRefs.current[Math.max(0, removeIndex - 1)]?.focus()
+                              }
+                            } else if (event.key === 'ArrowLeft' && index > 0) {
+                              event.preventDefault()
+                              codeInputRefs.current[index - 1]?.focus()
+                            } else if (event.key === 'ArrowRight' && index < 5) {
+                              event.preventDefault()
+                              codeInputRefs.current[index + 1]?.focus()
+                            }
+                          }}
+                          pattern="\d"
+                          ref={(element) => { codeInputRefs.current[index] = element }}
+                          required
+                          type="text"
+                          value={loginCode[index] ?? ''}
+                        />
+                      ))}
+                    </div>
+                  </div>
                   {codeError && <p className="auth-message error" role="alert">{codeError}</p>}
                   <button className="button button-dark auth-submit" disabled={busy} type="submit">
                     {busy ? 'Checking code…' : 'Sign in with code'}
