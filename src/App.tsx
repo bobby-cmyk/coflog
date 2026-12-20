@@ -1753,12 +1753,9 @@ function JournalApp({
               <form className="form-grid settings-preferences" onSubmit={updatePreferences}>
                 <section aria-labelledby="settings-preferences-title" className="settings-section">
                   <h3 id="settings-preferences-title">Preferences</h3>
-                  <section aria-labelledby="settings-units-title" className="settings-units">
-                    <h4 id="settings-units-title">Units</h4>
-                    <Field label="Temperature"><select defaultValue={data.temperatureUnit} name="temperatureUnit"><option value="C">Celsius (°C)</option><option value="F">Fahrenheit (°F)</option></select></Field>
-                    <Field label="Currency"><select defaultValue={data.currency} name="currency">{['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'SGD', 'JPY', 'HKD'].map((currency) => <option key={currency}>{currency}</option>)}</select></Field>
-                    <p className="form-hint">Changing currency won’t convert existing values.</p>
-                  </section>
+                  <Field label="Temperature"><select defaultValue={data.temperatureUnit} name="temperatureUnit"><option value="C">Celsius (°C)</option><option value="F">Fahrenheit (°F)</option></select></Field>
+                  <Field label="Currency"><select defaultValue={data.currency} name="currency">{['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'SGD', 'JPY', 'HKD'].map((currency) => <option key={currency}>{currency}</option>)}</select></Field>
+                  <p className="form-hint">Changing currency won’t convert existing values.</p>
                 </section>
                 <FormActions onCancel={closeModal} submitLabel="Save preferences" />
               </form>
@@ -1769,19 +1766,6 @@ function JournalApp({
                   <div className="settings-account-export">
                     <button className="button button-outline" disabled={deleteBusy} onClick={() => void exportData()} type="button">Export data</button>
                     <p>Download your journal as a ZIP of CSV files.</p>
-                  </div>
-                  <div className="settings-account-delete">
-                    <p id="settings-delete-warning">Permanently remove your account, journal, and sign-in data. This can’t be undone.</p>
-                    <button
-                      aria-describedby="settings-delete-warning"
-                      className="button button-outline settings-delete-button"
-                      disabled={deleteBusy}
-                      onClick={() => void deleteAccount()}
-                      type="button"
-                    >
-                      {deleteBusy ? 'Deleting account…' : 'Delete account'}
-                    </button>
-                    {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
                   </div>
                   {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
                   <button
@@ -1795,6 +1779,20 @@ function JournalApp({
                     Sign out
                   </button>
                 </div>
+              </section>
+              <section aria-labelledby="settings-danger-title" className="settings-section settings-danger">
+                <h3 id="settings-danger-title">Danger zone</h3>
+                <p id="settings-delete-warning">Permanently remove your account, journal, and sign-in data. This can’t be undone.</p>
+                <button
+                  aria-describedby="settings-delete-warning"
+                  className="button button-outline settings-delete-button"
+                  disabled={deleteBusy}
+                  onClick={() => void deleteAccount()}
+                  type="button"
+                >
+                  {deleteBusy ? 'Deleting account…' : 'Delete account'}
+                </button>
+                {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
               </section>
               <section aria-labelledby="settings-community-title" className="settings-section settings-community">
                 <h3 id="settings-community-title">Community</h3>
