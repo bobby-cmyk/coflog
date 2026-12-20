@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import JSZip from 'jszip'
 import {
   ArrowRight,
@@ -490,6 +490,7 @@ function JournalApp({
   const [brewDose, setBrewDose] = useState(15)
   const [brewWater, setBrewWater] = useState(250)
   const [saveError, setSaveError] = useState('')
+  const [refreshError, setRefreshError] = useState('')
   const [retrySave, setRetrySave] = useState(0)
   const [signOutError, setSignOutError] = useState('')
   const [deleteError, setDeleteError] = useState('')
@@ -497,34 +498,116 @@ function JournalApp({
   const firstSave = useRef(true)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const pendingSaveTimer = useRef<number | null>(null)
+  const pendingSaveCount = useRef(0)
+  const refreshAfterSave = useRef(false)
+  const refreshInProgress = useRef(false)
+  const refreshedData = useRef<AppData | null>(null)
+  const dataRef = useRef(data)
+  const saveErrorRef = useRef(saveError)
   const manualBeanName = useRef(false)
   const manualElevationTouched = useRef(false)
 
+  useLayoutEffect(() => {
+    dataRef.current = data
+  }, [data])
+
+  useEffect(() => {
+    saveErrorRef.current = saveError
+  }, [saveError])
+
   const saveJournal = useCallback((snapshot: AppData) => {
+    pendingSaveCount.current += 1
     const queuedSave = saveQueue.current.catch(() => undefined).then(async () => {
-      const response = await fetch('/api/journal', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(snapshot),
-      })
-      if (!response.ok) throw new Error(await responseError(response, 'Could not save your journal.'))
+      try {
+        const response = await fetch('/api/journal', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(snapshot),
+        })
+        if (!response.ok) throw new Error(await responseError(response, 'Could not save your journal.'))
+      } finally {
+        pendingSaveCount.current -= 1
+      }
     })
     saveQueue.current = queuedSave
     return queuedSave
   }, [])
+
+  const refreshJournal = useCallback(async () => {
+    if (document.visibilityState !== 'visible' || refreshInProgress.current) return
+    if (saveErrorRef.current) {
+      refreshAfterSave.current = true
+      return
+    }
+    if (pendingSaveTimer.current !== null || pendingSaveCount.current > 0) {
+      refreshAfterSave.current = true
+      return
+    }
+
+    refreshInProgress.current = true
+    const dataAtRequest = dataRef.current
+    setRefreshError('')
+    try {
+      const response = await fetch('/api/journal', { cache: 'no-store' })
+      if (!response.ok) throw new Error(await responseError(response, 'Could not refresh your journal.'))
+
+      const result = await response.json() as { data: StoredAppData | null }
+      if (
+        document.visibilityState !== 'visible'
+        || dataRef.current !== dataAtRequest
+        || pendingSaveTimer.current !== null
+        || pendingSaveCount.current > 0
+        || saveErrorRef.current
+      ) {
+        if (document.visibilityState === 'visible' && !saveErrorRef.current) refreshAfterSave.current = true
+        return
+      }
+
+      if (result.data) {
+        const nextData = normalizeJournalData(result.data)
+        refreshedData.current = nextData
+        setData(nextData)
+      }
+    } catch (error) {
+      setRefreshError(error instanceof Error ? error.message : 'Could not refresh your journal.')
+    } finally {
+      refreshInProgress.current = false
+    }
+  }, [])
+
+  const refreshAfterPendingSave = useCallback(() => {
+    if (
+      !refreshAfterSave.current
+      || document.visibilityState !== 'visible'
+      || pendingSaveTimer.current !== null
+      || pendingSaveCount.current > 0
+      || saveErrorRef.current
+    ) return
+    refreshAfterSave.current = false
+    void refreshJournal()
+  }, [refreshJournal])
 
   useEffect(() => {
     if (firstSave.current) {
       firstSave.current = false
       return
     }
+    if (data === refreshedData.current) {
+      refreshedData.current = null
+      return
+    }
+    refreshedData.current = null
 
     const timer = window.setTimeout(() => {
       pendingSaveTimer.current = null
       void saveJournal(data).then(() => {
+        saveErrorRef.current = ''
         setSaveError('')
+        refreshAfterPendingSave()
       }).catch((error: unknown) => {
-        setSaveError(error instanceof Error ? error.message : 'Could not save your journal.')
+        const message = error instanceof Error ? error.message : 'Could not save your journal.'
+        saveErrorRef.current = message
+        setSaveError(message)
       })
     }, 500)
     pendingSaveTimer.current = timer
@@ -533,12 +616,27 @@ function JournalApp({
       window.clearTimeout(timer)
       if (pendingSaveTimer.current === timer) pendingSaveTimer.current = null
     }
-  }, [data, retrySave, saveJournal])
+  }, [data, refreshAfterPendingSave, retrySave, saveJournal])
+
+  useEffect(() => {
+    const handleReturn = () => {
+      if (document.visibilityState === 'visible') void refreshJournal()
+    }
+    document.addEventListener('visibilitychange', handleReturn)
+    window.addEventListener('focus', handleReturn)
+    window.addEventListener('pageshow', handleReturn)
+    return () => {
+      document.removeEventListener('visibilitychange', handleReturn)
+      window.removeEventListener('focus', handleReturn)
+      window.removeEventListener('pageshow', handleReturn)
+    }
+  }, [refreshJournal])
 
   async function saveBeforeSignOut() {
     setSignOutError('')
     try {
       await saveJournal(data)
+      saveErrorRef.current = ''
       setSaveError('')
       await onSignOut()
     } catch (error) {
@@ -1337,10 +1435,11 @@ function JournalApp({
           </div>
         </header>
 
-        {(syncWarning || saveError) && (
+        {(syncWarning || saveError || refreshError) && (
           <div className="storage-warning" role="alert">
-            <span>{saveError || syncWarning}</span>
+            <span>{saveError || refreshError || syncWarning}</span>
             {saveError && <button className="text-button" onClick={() => setRetrySave((attempt) => attempt + 1)} type="button">Retry save</button>}
+            {!saveError && refreshError && <button className="text-button" onClick={() => void refreshJournal()} type="button">Retry refresh</button>}
           </div>
         )}
 
