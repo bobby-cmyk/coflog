@@ -65,4 +65,11 @@ describe('isAppData', () => {
   it('accepts brews with blank optional comments and next steps', () => {
     expect(isAppData({ ...initialData(), brews: [brewWithOptionalNotes] })).toBe(true)
   })
+
+  it('accepts brews without a drawdown time', () => {
+    expect(isAppData({
+      ...initialData(),
+      brews: [{ ...brewWithOptionalNotes, drawdownSeconds: null }],
+    })).toBe(true)
+  })
 })

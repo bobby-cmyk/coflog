@@ -73,7 +73,7 @@ function isBrew(value: unknown): value is Brew {
     isFiniteNumber(value.beansG) &&
     isFiniteNumber(value.waterG) &&
     isFiniteNumber(value.temperatureC) &&
-    isFiniteNumber(value.drawdownSeconds) &&
+    (value.drawdownSeconds === null || isFiniteNumber(value.drawdownSeconds)) &&
     (value.grindSize === null || isFiniteNumber(value.grindSize)) &&
     isFiniteNumber(value.rating) &&
     isStringArray(value.notes)

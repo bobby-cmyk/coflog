@@ -62,7 +62,7 @@ export type Brew = {
   beansG: number
   waterG: number
   temperatureC: number
-  drawdownSeconds: number
+  drawdownSeconds: number | null
   grindSize: number | null
   notes: string[]
   comments: string

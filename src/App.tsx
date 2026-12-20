@@ -1161,6 +1161,8 @@ function JournalApp({
     }
     const grindSetting = String(form.get('grindSize') ?? '').trim()
     const temperatureInput = String(form.get('temperatureC') ?? '').trim()
+    const drawdownMinutes = String(form.get('drawdownMinutes') ?? '').trim()
+    const drawdownSeconds = String(form.get('drawdownSeconds') ?? '').trim()
     const brew: Brew = {
       id: editingBrew?.id ?? uid(),
       brewedAt: String(form.get('brewedAt')),
@@ -1171,7 +1173,9 @@ function JournalApp({
       beansG: Number(form.get('beansG')),
       waterG: Number(form.get('waterG')),
       temperatureC: temperatureInput ? displayToCelsius(Number(temperatureInput), data.temperatureUnit) : 0,
-      drawdownSeconds: Number(form.get('drawdownMinutes') || 0) * 60 + Number(form.get('drawdownSeconds') || 0),
+      drawdownSeconds: drawdownMinutes || drawdownSeconds
+        ? Number(drawdownMinutes || 0) * 60 + Number(drawdownSeconds || 0)
+        : null,
       grindSize: grindSetting ? Number(grindSetting) : null,
       notes: brewNotes,
       comments: String(form.get('comments') ?? '').trim(),
@@ -1731,15 +1735,15 @@ function JournalApp({
                   <Field label="Water" unit="g"><input defaultValue={defaultBrewWater} max={FIELD_LIMITS.waterWeightG} min="1" name="waterG" onChange={(event) => setBrewWater(Number(event.target.value))} required step="1" type="number" /></Field>
                 </div>
                 <div className="ratio-preview"><span>BREW RATIO</span><strong>1 : {brewDose > 0 ? (brewWater / brewDose).toFixed(1) : '—'}</strong><small>Water to coffee</small></div>
-                <div className="field">
+                <div className="field field-optional">
                   <span className="field-label">Drawdown</span>
                   <div className="drawdown-fields">
                     <label className="drawdown-input">
-                      <input aria-label="Drawdown minutes" defaultValue={defaultBrewDrawdownMinutes} max={FIELD_LIMITS.drawdownMinutes} min="0" name="drawdownMinutes" required step="1" type="number" />
+                      <input aria-label="Drawdown minutes" defaultValue={defaultBrewDrawdownMinutes} max={FIELD_LIMITS.drawdownMinutes} min="0" name="drawdownMinutes" step="1" type="number" />
                       <span aria-hidden="true">min</span>
                     </label>
                     <label className="drawdown-input">
-                      <input aria-label="Drawdown seconds" defaultValue={defaultBrewDrawdownSeconds} max="59" min="0" name="drawdownSeconds" required step="1" type="number" />
+                      <input aria-label="Drawdown seconds" defaultValue={defaultBrewDrawdownSeconds} max="59" min="0" name="drawdownSeconds" step="1" type="number" />
                       <span aria-hidden="true">sec</span>
                     </label>
                   </div>
