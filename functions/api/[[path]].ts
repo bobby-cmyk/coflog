@@ -279,9 +279,71 @@ async function requestLoginLink(request: Request, env: Env): Promise<Response> {
       body: JSON.stringify({
         from: emailFrom,
         to: [email],
-        subject: 'Your Coflog sign-in link and code',
-        html: `<p>Use this link to sign in to Coflog in the browser it opens:</p><p><a href="${escapeHtml(link.href)}">Sign in to Coflog</a></p><p>To sign in to the Coflog Home Screen app, return to the app and enter this code instead: <strong>${code}</strong></p><p>The link and code both expire in 15 minutes. Using either one invalidates the other.</p><p>If you didn't request this link, you can ignore this email.</p>`,
-        text: `Use this link to sign in to Coflog in the browser it opens:\n${link.href}\n\nTo sign in to the Coflog Home Screen app, return to the app and enter this code instead: ${code}\n\nThe link and code both expire in 15 minutes. Using either one invalidates the other.\n\nIf you didn't request this link, you can ignore this email.`,
+        subject: 'Your Coflog sign-in link or code',
+        html: `
+          <!doctype html>
+          <html>
+            <body style="margin:0;padding:24px 12px;background-color:#f6f7f3;font-family:Arial,Helvetica,sans-serif;color:#273026;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td align="center">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;background-color:#ffffff;border:1px solid #e5e7df;">
+                      <tr>
+                        <td style="padding:32px 28px;">
+                          <p style="margin:0 0 8px;font-size:13px;font-weight:bold;letter-spacing:1px;">COFLOG</p>
+                          <h1 style="margin:0 0 10px;font-size:24px;font-weight:600;">Sign in to Coflog</h1>
+                          <p style="margin:0 0 26px;color:#626a60;font-size:15px;line-height:1.6;">Choose either option below to access your coffee journal.</p>
+
+                          <p style="margin:0 0 8px;color:#626a60;font-size:12px;font-weight:bold;letter-spacing:.5px;">OPTION 1 · EMAIL LINK</p>
+                          <p style="margin:0 0 16px;color:#626a60;font-size:14px;line-height:1.6;">Open Coflog in the browser where you want to use your journal.</p>
+                          <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                              <td align="center" style="background-color:#171916;border-radius:4px;">
+                                <a href="${escapeHtml(link.href)}" style="display:inline-block;padding:13px 22px;color:#ffffff;font-size:14px;font-weight:bold;text-decoration:none;">Continue to Coflog</a>
+                              </td>
+                            </tr>
+                          </table>
+
+                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0;">
+                            <tr>
+                              <td style="border-top:1px solid #e5e7df;font-size:1px;line-height:1px;">&nbsp;</td>
+                              <td width="44" align="center" style="color:#858b81;font-size:12px;font-weight:bold;">OR</td>
+                              <td style="border-top:1px solid #e5e7df;font-size:1px;line-height:1px;">&nbsp;</td>
+                            </tr>
+                          </table>
+
+                          <p style="margin:0 0 8px;color:#626a60;font-size:12px;font-weight:bold;letter-spacing:.5px;">OPTION 2 · SIGN-IN CODE</p>
+                          <p style="margin:0 0 14px;color:#626a60;font-size:14px;line-height:1.6;">Prefer not to use the link? Enter this 6-digit code on the Coflog sign-in page.</p>
+                          <p style="margin:0;padding:14px 16px;border:1px solid #e5e7df;background-color:#f8f9f6;color:#273026;font-family:monospace;font-size:26px;font-weight:bold;letter-spacing:8px;text-align:center;">${code}</p>
+
+                          <p style="margin:20px 0 0;color:#626a60;font-size:13px;line-height:1.6;">Both options expire in 15 minutes.</p>
+                          <p style="margin:22px 0 0;padding-top:16px;border-top:1px solid #e5e7df;color:#858b81;font-size:12px;line-height:1.6;">If you didn't request this email, you can safely ignore it.</p>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+            </body>
+          </html>
+        `,
+        text: `Sign in to Coflog
+
+Choose either option below to access your coffee journal.
+
+OPTION 1 · EMAIL LINK
+Open Coflog in the browser where you want to use your journal:
+${link.href}
+
+OR
+
+OPTION 2 · SIGN-IN CODE
+Prefer not to use the link? Enter this 6-digit code on the Coflog sign-in page:
+${code}
+
+Both options expire in 15 minutes.
+
+If you didn't request this email, you can safely ignore it.`,
       }),
     })
   } catch (error) {

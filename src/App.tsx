@@ -2413,6 +2413,7 @@ function App() {
           setCodeError('')
           setNotice('')
           setError('')
+          setResendCooldownSeconds(0)
         }}
         onLoginCodeChange={setLoginCode}
         onRequestLink={requestLink}
@@ -2515,32 +2516,45 @@ function AuthPage({
                 {busy
                   ? (import.meta.env.DEV ? 'Opening…' : 'Sending sign-in email…')
                   : resendCooldownSeconds > 0
-                    ? `Sign-in email sent · ${resendCooldownSeconds}s`
+                    ? error
+                      ? `Try again in ${resendCooldownSeconds}s`
+                      : `Sign-in email sent · ${resendCooldownSeconds}s`
                     : (import.meta.env.DEV ? 'Open journal' : 'Send sign-in email')}
               </button>
               {notice && <p className="auth-message success" role="status">{notice}</p>}
             </form>
             {codeSent && (
-              <form className="auth-form auth-code-form" onSubmit={onVerifyCode}>
-                <label className="field">
-                  <span className="field-label">One-time code</span>
-                  <input
-                    autoComplete="one-time-code"
-                    inputMode="numeric"
-                    maxLength={6}
-                    onChange={(event) => onLoginCodeChange?.(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                    pattern="\d{6}"
-                    required
-                    type="text"
-                    value={loginCode}
-                  />
-                </label>
-                {codeError && <p className="auth-message error" role="alert">{codeError}</p>}
-                <button className="button button-dark auth-submit" disabled={busy} type="submit">
-                  {busy ? 'Checking code…' : 'Sign in with code'}
-                </button>
-                <p className="auth-message">Using the code invalidates the email link.</p>
-              </form>
+              <>
+                <div className="auth-divider" role="separator" aria-label="or">OR</div>
+                <form className="auth-form auth-code-form" onSubmit={onVerifyCode}>
+                  <label className="field">
+                    <span className="field-label">One-time code</span>
+                    <span className="auth-code-entry">
+                      <span className="auth-code-slots" aria-hidden="true">
+                        {Array.from({ length: 6 }, (_, index) => (
+                          <span className="auth-code-slot" key={index}>{loginCode[index] ?? ''}</span>
+                        ))}
+                      </span>
+                      <input
+                        autoComplete="one-time-code"
+                        className="auth-code-native-input"
+                        inputMode="numeric"
+                        maxLength={6}
+                        onChange={(event) => onLoginCodeChange?.(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                        pattern="\d{6}"
+                        required
+                        type="text"
+                        value={loginCode}
+                      />
+                    </span>
+                  </label>
+                  {codeError && <p className="auth-message error" role="alert">{codeError}</p>}
+                  <button className="button button-dark auth-submit" disabled={busy} type="submit">
+                    {busy ? 'Checking code…' : 'Sign in with code'}
+                  </button>
+                  <p className="auth-message">Using the code invalidates the email link.</p>
+                </form>
+              </>
             )}
           </>
         )}

@@ -179,11 +179,20 @@ async function sendSignInEmail(db: TestD1) {
     env: { DB: db, APP_ORIGIN: appOrigin, EMAIL_FROM: 'Coflog <test@example.com>', RESEND_API_KEY: resendApiKey },
   })
   expect(response.status).toBe(200)
-  const emailPayload = JSON.parse(String(resend.mock.calls[0]?.[1]?.body)) as { text: string }
+  const emailPayload = JSON.parse(String(resend.mock.calls[0]?.[1]?.body)) as { html: string; text: string }
   const token = emailPayload.text.match(/token=([^\s]+)/)?.[1]
-  const code = emailPayload.text.match(/enter this code instead: (\d{6})/i)?.[1]
+  const code = emailPayload.text.match(/enter this 6-digit code on the Coflog sign-in page:\s*(\d{6})/i)?.[1]
   expect(token).toBeTruthy()
   expect(code).toMatch(/^\d{6}$/)
+  expect(emailPayload.text).toContain('\n\nOR\n\n')
+  expect(emailPayload.text).toContain('OPTION 1 · EMAIL LINK')
+  expect(emailPayload.text).toContain('OPTION 2 · SIGN-IN CODE')
+  expect(emailPayload.text).not.toContain('Using one option invalidates the other.')
+  expect(emailPayload.html).toContain('>OR</td>')
+  expect(emailPayload.html).toContain('Continue to Coflog')
+  expect(emailPayload.html).toContain('6-digit code on the Coflog sign-in page')
+  expect(emailPayload.html).not.toContain('Using one option invalidates the other.')
+  expect(emailPayload.html).toContain(`>${code}</p>`)
   return { token: String(token), code: String(code) }
 }
 
