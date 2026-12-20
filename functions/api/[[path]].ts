@@ -36,7 +36,7 @@ interface RequestContext {
   env: Env
 }
 
-const SESSION_COOKIE = 'cofger_session'
+const SESSION_COOKIE = 'coflog_session'
 const MAGIC_LINK_TTL = 15 * 60 * 1000
 const LOGIN_CODE_LENGTH = 6
 const LOGIN_CODE_MAX_ATTEMPTS = 5
@@ -129,7 +129,7 @@ async function sha256(value: string): Promise<string> {
 
 async function hashLoginCode(code: string, secret: string): Promise<string> {
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
-  const digest = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`cofger:login-code:v1:${code}`))
+  const digest = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`coflog:login-code:v1:${code}`))
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 

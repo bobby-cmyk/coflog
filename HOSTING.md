@@ -20,7 +20,7 @@ npx wrangler login
 npm run db:create
 ```
 
-Wrangler prints a `database_id`. Replace the all-zero placeholder for `database_id` in `wrangler.jsonc` with that value. Keep the database name (`cofger-db`) and binding (`DB`).
+Wrangler prints a `database_id`. Replace the all-zero placeholder for `database_id` in `wrangler.jsonc` with that value. Keep the database name (`coflog-db`) and binding (`DB`).
 
 Apply the initial schema to the remote database:
 

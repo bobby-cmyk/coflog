@@ -91,8 +91,8 @@ function KettleIcon({ size }: { size: number }) {
 type JournalUser = { id: string; email: string }
 type AppStatus = 'loading' | 'signed-out' | 'error' | 'importing' | 'ready'
 
-const STORAGE_KEY = 'cofger.v1'
-const LOCAL_OWNER_KEY = 'cofger.v1.owner'
+const STORAGE_KEY = 'coflog.v1'
+const LOCAL_OWNER_KEY = 'coflog.v1.owner'
 const beanColors = ['clay', 'sage', 'ochre']
 const coffeeProcessingOptions = [
   'Washed',

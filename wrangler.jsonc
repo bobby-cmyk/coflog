@@ -6,8 +6,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "cofger-db",
-      "database_id": "d6202e4e-440f-492a-a532-d1917aa10fb2",
+      "database_name": "coflog-db",
+      "database_id": "6d6f75f5-4e02-423c-b2fa-3b5f18c9fb48",
       "migrations_dir": "migrations"
     }
   ],
@@ -20,8 +20,8 @@
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "cofger-db",
-          "database_id": "d6202e4e-440f-492a-a532-d1917aa10fb2",
+          "database_name": "coflog-db",
+          "database_id": "6d6f75f5-4e02-423c-b2fa-3b5f18c9fb48",
           "migrations_dir": "migrations"
         }
       ]

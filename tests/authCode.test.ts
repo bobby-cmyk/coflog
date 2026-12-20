@@ -208,7 +208,7 @@ describe('email sign-in code', () => {
 
     const codeResponse = await verifyCode(db, code)
     expect(codeResponse.status).toBe(200)
-    expect(codeResponse.headers.get('Set-Cookie')).toContain('cofger_session=')
+    expect(codeResponse.headers.get('Set-Cookie')).toContain('coflog_session=')
     expect((await verifyLink(db, token)).status).toBe(400)
   })
 

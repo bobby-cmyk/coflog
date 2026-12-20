@@ -9,9 +9,9 @@
     "lint": "oxlint",
     "test": "vitest run",
     "preview": "vite preview",
-    "db:create": "wrangler d1 create cofger-db",
-    "db:migrate:local": "wrangler d1 migrations apply cofger-db --local",
-    "db:migrate:remote": "wrangler d1 migrations apply cofger-db --remote",
+    "db:create": "wrangler d1 create coflog-db",
+    "db:migrate:local": "wrangler d1 migrations apply coflog-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply coflog-db --remote",
     "deploy": "npm run build && wrangler pages deploy dist --project-name coflog"
   },
   "dependencies": {
