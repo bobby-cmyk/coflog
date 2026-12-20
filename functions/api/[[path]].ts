@@ -258,8 +258,8 @@ async function requestLoginLink(request: Request, env: Env): Promise<Response> {
         from: env.EMAIL_FROM,
         to: [email],
         subject: 'Your Cofger sign-in link',
-        html: `<p>Use this link to sign in to Cofger. It expires in 15 minutes.</p><p><a href="${escapeHtml(link.href)}">Sign in to Cofger</a></p><p>If you didn't request this link, you can ignore this email.</p>`,
-        text: `Use this link to sign in to Cofger. It expires in 15 minutes:\n\n${link.href}\n\nIf you didn't request this link, you can ignore this email.`,
+        html: `<p>Use this link to sign in to Cofger. It expires in 15 minutes. For automatic sign-in, open the link on the same device where you requested it.</p><p><a href="${escapeHtml(link.href)}">Sign in to Cofger</a></p><p>If you didn't request this link, you can ignore this email.</p>`,
+        text: `Use this link to sign in to Cofger. It expires in 15 minutes. For automatic sign-in, open the link on the same device where you requested it.\n\n${link.href}\n\nIf you didn't request this link, you can ignore this email.`,
       }),
     })
   } catch (error) {
@@ -274,7 +274,9 @@ async function requestLoginLink(request: Request, env: Env): Promise<Response> {
     return errorResponse('Could not send the sign-in email. Please try again.', 502)
   }
 
-  return jsonResponse({ message: 'If that address can receive email, a sign-in link is on its way.' })
+  return jsonResponse({
+    message: 'Please check your inbox and open the link on this device.',
+  })
 }
 
 async function verifyLoginLink(request: Request, env: Env): Promise<Response> {
