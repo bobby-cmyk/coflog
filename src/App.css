@@ -481,11 +481,11 @@ h1, h2, h3, p { margin-top: 0; }
 .auth-divider::before, .auth-divider::after { height: 1px; flex: 1; background: #e8e9e3; content: ""; }
 .auth-code-form { margin-top: 15px; }
 .auth-form .field input { min-height: 43px; font-size: 12px; }
-.auth-code-entry { position: relative; display: grid; }
-.auth-code-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.auth-code-entry { position: relative; display: grid; cursor: text; }
+.auth-code-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; pointer-events: none; }
 .auth-code-slot { display: grid; min-height: 48px; place-items: center; border: 1px solid #bfc2ba; border-radius: 6px; color: #353a34; background: #fff; font-size: 18px; font-variant-numeric: tabular-nums; }
 .auth-code-entry:focus-within .auth-code-slot { border-color: #87977f; box-shadow: 0 0 0 2px rgba(128,148,118,.12); }
-.auth-form .field .auth-code-native-input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 48px; padding: 0; border: 0; color: transparent; background: transparent; cursor: text; -webkit-text-fill-color: transparent; caret-color: transparent; }
+.auth-form .field .auth-code-native-input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; min-height: 48px; padding: 0; border: 0; color: transparent; background: transparent; cursor: text; -webkit-text-fill-color: transparent; caret-color: transparent; }
 .auth-submit { width: 100%; min-height: 43px; }
 .auth-secondary { width: 100%; margin-top: 15px; }
 .text-button { padding: 2px 0; border: 0; color: #52654e; background: transparent; font-size: 11px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }

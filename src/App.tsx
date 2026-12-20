@@ -2484,6 +2484,8 @@ function AuthPage({
   onVerifyCode?: (event: FormEvent<HTMLFormElement>) => void
   onRetry?: () => void
 }) {
+  const codeInputRef = useRef<HTMLInputElement>(null)
+
   return (
     <main className="auth-page">
       <section className="auth-card">
@@ -2529,7 +2531,7 @@ function AuthPage({
                 <form className="auth-form auth-code-form" onSubmit={onVerifyCode}>
                   <label className="field">
                     <span className="field-label">One-time code</span>
-                    <span className="auth-code-entry">
+                    <span className="auth-code-entry" onClick={() => codeInputRef.current?.focus()}>
                       <span className="auth-code-slots" aria-hidden="true">
                         {Array.from({ length: 6 }, (_, index) => (
                           <span className="auth-code-slot" key={index}>{loginCode[index] ?? ''}</span>
@@ -2542,6 +2544,7 @@ function AuthPage({
                         maxLength={6}
                         onChange={(event) => onLoginCodeChange?.(event.target.value.replace(/\D/g, '').slice(0, 6))}
                         pattern="\d{6}"
+                        ref={codeInputRef}
                         required
                         type="text"
                         value={loginCode}
