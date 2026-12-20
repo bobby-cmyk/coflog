@@ -1796,6 +1796,11 @@ function JournalApp({
                   </button>
                 </div>
               </section>
+              <section aria-labelledby="settings-community-title" className="settings-section settings-community">
+                <h3 id="settings-community-title">Community</h3>
+                <p>Cofger is open source — contributions and bug reports are welcome.</p>
+                <a href="https://github.com/bobby-cmyk/cofger" rel="noreferrer" target="_blank">View the repository on GitHub</a>
+              </section>
             </div>
           )}
         </ModalShell>
