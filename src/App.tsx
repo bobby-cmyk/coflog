@@ -2097,7 +2097,7 @@ function modalTitle(modal: Exclude<Modal, null>, equipmentKind: EquipmentKind, e
 
 function App() {
   const [loginToken, setLoginToken] = useState<string | null>(() => new URL(window.location.href).searchParams.get('token') || null)
-  const [status, setStatus] = useState<AppStatus>(loginToken ? 'signed-out' : 'loading')
+  const [status, setStatus] = useState<AppStatus>('loading')
   const [user, setUser] = useState<JournalUser | null>(null)
   const [journal, setJournal] = useState<AppData | null>(null)
   const [localJournal, setLocalJournal] = useState<AppData | null>(null)
@@ -2105,8 +2105,18 @@ function App() {
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0)
   const [importWarning, setImportWarning] = useState('')
   const hasInitialLinkToken = useRef(loginToken !== null)
+  const verifiedLoginToken = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!resendCooldownSeconds) return
+    const timeout = window.setTimeout(() => {
+      setResendCooldownSeconds((seconds) => Math.max(0, seconds - 1))
+    }, 1000)
+    return () => window.clearTimeout(timeout)
+  }, [resendCooldownSeconds])
 
   const loadJournalFor = useCallback(async (nextUser: JournalUser) => {
     setStatus('loading')
@@ -2210,7 +2220,13 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email }),
       })
-      if (!response.ok) throw new Error(await responseError(response, 'Could not send a sign-in link.'))
+      if (!response.ok) {
+        if (response.status === 429) {
+          const retryAfter = Number(response.headers.get('Retry-After')) || 30
+          setResendCooldownSeconds(retryAfter)
+        }
+        throw new Error(await responseError(response, 'Could not send a sign-in link.'))
+      }
       const result = await response.json() as { message?: string; user?: JournalUser }
       if (result.user) {
         try {
@@ -2221,7 +2237,8 @@ function App() {
         }
         return
       }
-      setNotice(result.message ?? 'Check your email for a sign-in link.')
+      setNotice(result.message ?? 'Please check your inbox and open the link on this device.')
+      setResendCooldownSeconds(30)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not send a sign-in link.')
     } finally {
@@ -2229,7 +2246,7 @@ function App() {
     }
   }
 
-  async function verifyLink() {
+  const verifyLink = useCallback(async () => {
     if (!loginToken) return
     setBusy(true)
     setError('')
@@ -2250,11 +2267,18 @@ function App() {
       }
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not verify this sign-in link.')
+      setLoginToken(null)
       setStatus('signed-out')
     } finally {
       setBusy(false)
     }
-  }
+  }, [loginToken, loadJournalFor])
+
+  useEffect(() => {
+    if (!loginToken || verifiedLoginToken.current === loginToken) return
+    verifiedLoginToken.current = loginToken
+    void verifyLink()
+  }, [loginToken, verifyLink])
 
   async function finishFirstJournal(nextJournal: AppData, journalUser: JournalUser) {
     setBusy(true)
@@ -2337,18 +2361,12 @@ function App() {
     return (
       <AuthPage
         busy={busy}
+        resendCooldownSeconds={resendCooldownSeconds}
         email={email}
         error={error}
-        linkToken={loginToken}
         notice={notice}
-        onClearLink={() => {
-          setLoginToken(null)
-          setError('')
-          setNotice('')
-        }}
         onEmailChange={setEmail}
         onRequestLink={requestLink}
-        onVerify={() => void verifyLink()}
       />
     )
   }
@@ -2385,26 +2403,22 @@ function App() {
 function AuthPage({
   loading = false,
   busy = false,
+  resendCooldownSeconds = 0,
   email = '',
-  linkToken,
   notice = '',
   error = '',
   onEmailChange,
   onRequestLink,
-  onVerify,
-  onClearLink,
   onRetry,
 }: {
   loading?: boolean
   busy?: boolean
+  resendCooldownSeconds?: number
   email?: string
-  linkToken?: string | null
   notice?: string
   error?: string
   onEmailChange?: (email: string) => void
   onRequestLink?: (event: FormEvent<HTMLFormElement>) => void
-  onVerify?: () => void
-  onClearLink?: () => void
   onRetry?: () => void
 }) {
   return (
@@ -2425,40 +2439,24 @@ function AuthPage({
             <p className="auth-copy">{error}</p>
             <button className="button button-dark auth-submit" onClick={onRetry} type="button">Retry</button>
           </>
-        ) : linkToken ? (
-          <>
-            <h1>Confirm your sign-in</h1>
-            <p className="auth-copy">Continue to your coffee journal.</p>
-            {error && <p className="auth-message error" role="alert">{error}</p>}
-            <button className="button button-dark auth-submit" disabled={busy} onClick={onVerify} type="button">
-              {busy ? 'Signing in…' : 'Sign in'}
-            </button>
-            <button className="text-button auth-secondary" onClick={onClearLink} type="button">Use another email</button>
-          </>
         ) : (
           <>
             <h1>Sign in</h1>
-            <p className="auth-copy">
-              {import.meta.env.DEV
-                ? 'Enter your email to open your local coffee journal.'
-                : "Enter your email and we'll send a one-time link to sign in or get started."}
-            </p>
             <form className="auth-form" onSubmit={onRequestLink}>
               <label className="field">
                 <span className="field-label">Email</span>
                 <input autoComplete="email" autoFocus maxLength={254} name="email" onChange={(event) => onEmailChange?.(event.target.value)} required type="email" value={email} />
               </label>
               {error && <p className="auth-message error" role="alert">{error}</p>}
-              {notice && <p className="auth-message success" role="status">{notice}</p>}
-              <button className="button button-dark auth-submit" disabled={busy} type="submit">
-                {busy ? (import.meta.env.DEV ? 'Opening…' : 'Sending link…') : (import.meta.env.DEV ? 'Open journal' : 'Send one-time link')}
+              <button className="button button-dark auth-submit" disabled={busy || resendCooldownSeconds > 0} type="submit">
+                {busy
+                  ? (import.meta.env.DEV ? 'Opening…' : 'Sending link…')
+                  : resendCooldownSeconds > 0
+                    ? `Sign-in link sent · ${resendCooldownSeconds}s`
+                    : (import.meta.env.DEV ? 'Open journal' : 'Send one-time link')}
               </button>
+              {notice && <p className="auth-message success" role="status">{notice}</p>}
             </form>
-            <p className="auth-footnote">
-              {import.meta.env.DEV
-                ? 'Local sign-in is enabled for development.'
-                : 'No password needed. The link can only be used once.'}
-            </p>
           </>
         )}
       </section>

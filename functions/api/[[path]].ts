@@ -41,6 +41,7 @@ const MAGIC_LINK_TTL = 15 * 60 * 1000
 const SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 const LOGIN_RATE_WINDOW = 15 * 60 * 1000
 const LOGIN_RATE_LIMIT = 3
+const LOGIN_RESEND_COOLDOWN = 30 * 1000
 const MAX_JOURNAL_BYTES = 1_000_000
 
 function jsonResponse(body: unknown, status = 200, headers: HeadersInit = {}) {
@@ -54,8 +55,8 @@ function jsonResponse(body: unknown, status = 200, headers: HeadersInit = {}) {
   })
 }
 
-function errorResponse(message: string, status: number) {
-  return jsonResponse({ error: message }, status)
+function errorResponse(message: string, status: number, headers: HeadersInit = {}) {
+  return jsonResponse({ error: message }, status, headers)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -198,14 +199,38 @@ async function requestLoginLink(request: Request, env: Env): Promise<Response> {
 
   const now = Date.now()
   await env.DB.prepare('DELETE FROM login_requests WHERE created_at < ?').bind(now - 24 * 60 * 60 * 1000).run()
+  const latestRequest = await env.DB.prepare(
+    'SELECT MAX(created_at) AS latest FROM login_requests WHERE email = ?',
+  )
+    .bind(email)
+    .first<{ latest: number | null }>()
+
+  if (latestRequest?.latest !== null && latestRequest?.latest !== undefined) {
+    const retryAfter = Math.ceil((latestRequest.latest + LOGIN_RESEND_COOLDOWN - now) / 1000)
+    if (retryAfter > 0) {
+      return errorResponse(
+        'Please wait before requesting another sign-in link.',
+        429,
+        { 'Retry-After': String(retryAfter) },
+      )
+    }
+  }
+
   const count = await env.DB.prepare(
-    'SELECT COUNT(*) AS count FROM login_requests WHERE email = ? AND created_at > ?',
+    'SELECT COUNT(*) AS count, MIN(created_at) AS oldest FROM login_requests WHERE email = ? AND created_at > ?',
   )
     .bind(email, now - LOGIN_RATE_WINDOW)
-    .first<{ count: number }>()
+    .first<{ count: number; oldest: number | null }>()
 
   if ((count?.count ?? 0) >= LOGIN_RATE_LIMIT) {
-    return errorResponse('Too many sign-in links requested. Try again in a few minutes.', 429)
+    const retryAfter = count?.oldest == null
+      ? Math.ceil(LOGIN_RATE_WINDOW / 1000)
+      : Math.ceil((count.oldest + LOGIN_RATE_WINDOW - now) / 1000)
+    return errorResponse(
+      'Too many sign-in links requested. Try again in a few minutes.',
+      429,
+      { 'Retry-After': String(retryAfter) },
+    )
   }
   await env.DB.prepare('INSERT INTO login_requests (email, created_at) VALUES (?, ?)').bind(email, now).run()
 
