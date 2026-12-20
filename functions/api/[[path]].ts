@@ -279,9 +279,9 @@ async function requestLoginLink(request: Request, env: Env): Promise<Response> {
       body: JSON.stringify({
         from: emailFrom,
         to: [email],
-        subject: 'Your Cofger sign-in link and code',
-        html: `<p>Use this link to sign in to Cofger in the browser it opens:</p><p><a href="${escapeHtml(link.href)}">Sign in to Cofger</a></p><p>To sign in to the Cofger Home Screen app, return to the app and enter this code instead: <strong>${code}</strong></p><p>The link and code both expire in 15 minutes. Using either one invalidates the other.</p><p>If you didn't request this link, you can ignore this email.</p>`,
-        text: `Use this link to sign in to Cofger in the browser it opens:\n${link.href}\n\nTo sign in to the Cofger Home Screen app, return to the app and enter this code instead: ${code}\n\nThe link and code both expire in 15 minutes. Using either one invalidates the other.\n\nIf you didn't request this link, you can ignore this email.`,
+        subject: 'Your Coflog sign-in link and code',
+        html: `<p>Use this link to sign in to Coflog in the browser it opens:</p><p><a href="${escapeHtml(link.href)}">Sign in to Coflog</a></p><p>To sign in to the Coflog Home Screen app, return to the app and enter this code instead: <strong>${code}</strong></p><p>The link and code both expire in 15 minutes. Using either one invalidates the other.</p><p>If you didn't request this link, you can ignore this email.</p>`,
+        text: `Use this link to sign in to Coflog in the browser it opens:\n${link.href}\n\nTo sign in to the Coflog Home Screen app, return to the app and enter this code instead: ${code}\n\nThe link and code both expire in 15 minutes. Using either one invalidates the other.\n\nIf you didn't request this link, you can ignore this email.`,
       }),
     })
   } catch (error) {
@@ -480,7 +480,7 @@ export async function onRequest({ request, env }: RequestContext): Promise<Respo
     if (pathname === '/api/journal') return await journalEndpoint(request, env)
     return errorResponse('Not found.', 404)
   } catch (error) {
-    console.error('Cofger API request failed.', error)
+    console.error('Coflog API request failed.', error)
     return errorResponse('The request could not be completed. Please try again.', 500)
   }
 }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { onRequest } from '../functions/api/[[path]]'
 
-const appOrigin = 'https://cofger.pages.dev'
+const appOrigin = 'https://coflog.pages.dev'
 const testEmail = 'coffee@example.com'
 const resendApiKey = 'test-resend-secret'
 
@@ -176,7 +176,7 @@ async function sendSignInEmail(db: TestD1) {
   vi.stubGlobal('fetch', resend)
   const response = await onRequest({
     request: request('/api/auth/request-link', { email: testEmail }),
-    env: { DB: db, APP_ORIGIN: appOrigin, EMAIL_FROM: 'Cofger <test@example.com>', RESEND_API_KEY: resendApiKey },
+    env: { DB: db, APP_ORIGIN: appOrigin, EMAIL_FROM: 'Coflog <test@example.com>', RESEND_API_KEY: resendApiKey },
   })
   expect(response.status).toBe(200)
   const emailPayload = JSON.parse(String(resend.mock.calls[0]?.[1]?.body)) as { text: string }

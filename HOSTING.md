@@ -1,6 +1,6 @@
-# Hosting Cofger
+# Hosting Coflog
 
-Cofger (coffee logger) is designed to run on Cloudflare Pages with Pages Functions and D1. Resend sends passwordless sign-in emails.
+Coflog is designed to run on Cloudflare Pages with Pages Functions and D1. Resend sends passwordless sign-in emails.
 
 ## Before you start
 
@@ -56,7 +56,7 @@ npm run build
 
 The Pages build command above runs the build, but does not run the test suite or linter.
 
-Alternatively, after creating the Pages project named `cofger`, you can deploy from the project directory with:
+Alternatively, after creating the Pages project named `coflog`, you can deploy from the project directory with:
 
 ```sh
 npm run deploy
@@ -64,7 +64,7 @@ npm run deploy
 
 ## 3. Configure sign-in email
 
-In the Resend dashboard, add `aiken.ong` (a domain you own) and complete its DNS verification. Add the DNS records Resend provides at the DNS provider for the domain. The sender address does not need to be an existing mailbox; this project uses `Cofger <no-reply@aiken.ong>`. Replies will not be received unless you set up a mailbox or receiving service.
+In the Resend dashboard, add `aiken.ong` (a domain you own) and complete its DNS verification. Add the DNS records Resend provides at the DNS provider for the domain. The sender address does not need to be an existing mailbox; this project uses `Coflog <no-reply@aiken.ong>`. Replies will not be received unless you set up a mailbox or receiving service.
 
 This project uses `wrangler.jsonc` to manage non-secret environment variables. The production `APP_ORIGIN` and `EMAIL_FROM` are set under `env.production.vars`. If either value changes, commit and deploy the change.
 

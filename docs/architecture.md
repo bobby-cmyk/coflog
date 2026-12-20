@@ -1,6 +1,6 @@
-# Cofger architecture and user flow
+# Coflog architecture and user flow
 
-This document describes the current implementation of Cofger, a mobile-first coffee journal. It covers the production stack, the local development setup, and the path from sign-in through logging a brew.
+This document describes the current implementation of Coflog, a mobile-first coffee journal. It covers the production stack, the local development setup, and the path from sign-in through logging a brew.
 
 ## Technology stack
 
@@ -51,7 +51,7 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    A[Open Cofger] --> B{Existing session?}
+    A[Open Coflog] --> B{Existing session?}
     B -->|Yes| E[Load journal from API]
     B -->|No| C[Enter email]
     C --> D[Request sign-in link]

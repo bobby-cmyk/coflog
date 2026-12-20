@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "cofger",
+  "name": "coflog",
   "compatibility_date": "2026-12-17",
   "pages_build_output_dir": "./dist",
   "d1_databases": [
@@ -14,8 +14,8 @@
   "env": {
     "production": {
       "vars": {
-        "APP_ORIGIN": "https://cofger.pages.dev",
-        "EMAIL_FROM": "Cofger <no-reply@aiken.ong>"
+        "APP_ORIGIN": "https://coflog.pages.dev",
+        "EMAIL_FROM": "Coflog <no-reply@aiken.ong>"
       },
       "d1_databases": [
         {

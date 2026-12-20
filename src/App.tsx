@@ -1123,8 +1123,10 @@ function JournalApp({
       const blob = await zip.generateAsync({ type: 'blob' })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
+      const exportedAt = new Date()
+      const timestamp = `${exportedAt.getFullYear()}-${String(exportedAt.getMonth() + 1).padStart(2, '0')}-${String(exportedAt.getDate()).padStart(2, '0')}_${String(exportedAt.getHours()).padStart(2, '0')}-${String(exportedAt.getMinutes()).padStart(2, '0')}-${String(exportedAt.getSeconds()).padStart(2, '0')}`
       link.href = url
-      link.download = 'coffee-journal.zip'
+      link.download = `coflog-data-${timestamp}.zip`
       link.style.display = 'none'
       document.body.append(link)
       link.click()
@@ -1328,7 +1330,7 @@ function JournalApp({
       <main className="main-panel">
         <header className="topbar">
           <div className="topbar-brand">
-            <strong className="topbar-brand-name">cofger</strong>
+            <strong className="topbar-brand-name">coflog</strong>
           </div>
           <div className="topbar-actions">
             <button aria-label="Settings" className="settings-button" onClick={() => openModal('settings')} title="Settings" type="button"><Settings aria-hidden="true" size={16} /></button>
@@ -1794,8 +1796,8 @@ function JournalApp({
               </section>
               <section aria-labelledby="settings-community-title" className="settings-section settings-community">
                 <h3 id="settings-community-title">Community</h3>
-                <p>Cofger is open source — contributions and bug reports are welcome.</p>
-                <a href="https://github.com/bobby-cmyk/cofger" rel="noreferrer" target="_blank">View the repository on GitHub</a>
+                <p>Coflog is open source — contributions and bug reports are welcome.</p>
+                <a href="https://github.com/bobby-cmyk/coflog" rel="noreferrer" target="_blank">View the repository on GitHub</a>
               </section>
             </div>
           )}
@@ -2485,7 +2487,7 @@ function AuthPage({
     <main className="auth-page">
       <section className="auth-card">
         <div className="auth-brand">
-          <strong className="auth-brand-name">cofger</strong>
+          <strong className="auth-brand-name">coflog</strong>
           <p className="auth-tagline">Coffee logger for home brewers.</p>
         </div>
         {loading ? (
