@@ -2540,8 +2540,10 @@ function AuthPage({
                       <input
                         autoComplete="one-time-code"
                         className="auth-code-native-input"
+                        id="login-code"
                         inputMode="numeric"
                         maxLength={6}
+                        name="code"
                         onChange={(event) => onLoginCodeChange?.(event.target.value.replace(/\D/g, '').slice(0, 6))}
                         pattern="\d{6}"
                         ref={codeInputRef}
