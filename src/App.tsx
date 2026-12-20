@@ -2107,7 +2107,7 @@ function App() {
   const [journal, setJournal] = useState<AppData | null>(null)
   const [localJournal, setLocalJournal] = useState<AppData | null>(null)
   const [email, setEmail] = useState('')
-  const [loginCode, setLoginCode] = useState('')
+  const [loginCode, setLoginCode] = useState<string[]>(() => Array.from({ length: 6 }, () => ''))
   const [hasLoginCode, setHasLoginCode] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -2247,7 +2247,7 @@ function App() {
         return
       }
       setNotice(result.message ?? 'Check your inbox. Use the link in your browser, or enter the code here.')
-      setLoginCode('')
+      setLoginCode(Array.from({ length: 6 }, () => ''))
       setHasLoginCode(true)
       setResendCooldownSeconds(30)
     } catch (requestError) {
@@ -2265,11 +2265,11 @@ function App() {
       const response = await fetch('/api/auth/verify-code', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, code: loginCode }),
+        body: JSON.stringify({ email, code: loginCode.join('') }),
       })
       if (!response.ok) throw new Error(await responseError(response, 'This sign-in code is invalid or has expired.'))
       const result = await response.json() as { user: JournalUser }
-      setLoginCode('')
+      setLoginCode(Array.from({ length: 6 }, () => ''))
       setHasLoginCode(false)
       try {
         await loadJournalFor(result.user)
@@ -2409,7 +2409,7 @@ function App() {
         onEmailChange={setEmail}
         onChangeEmail={() => {
           setHasLoginCode(false)
-          setLoginCode('')
+          setLoginCode(Array.from({ length: 6 }, () => ''))
           setCodeError('')
           setNotice('')
           setError('')
@@ -2457,7 +2457,7 @@ function AuthPage({
   resendCooldownSeconds = 0,
   email = '',
   codeSent = false,
-  loginCode = '',
+  loginCode = [],
   notice = '',
   error = '',
   codeError = '',
@@ -2473,13 +2473,13 @@ function AuthPage({
   resendCooldownSeconds?: number
   email?: string
   codeSent?: boolean
-  loginCode?: string
+  loginCode?: string[]
   notice?: string
   error?: string
   codeError?: string
   onEmailChange?: (email: string) => void
   onChangeEmail?: () => void
-  onLoginCodeChange?: (code: string) => void
+  onLoginCodeChange?: (code: string[]) => void
   onRequestLink?: (event: FormEvent<HTMLFormElement>) => void
   onVerifyCode?: (event: FormEvent<HTMLFormElement>) => void
   onRetry?: () => void
@@ -2494,15 +2494,19 @@ function AuthPage({
   }, [loginCode])
 
   function updateCodeDigit(index: number, value: string) {
-    const digits = value.replace(/\D/g, '')
+    const digits = value.replace(/\D/g, '').slice(0, 6 - index)
+    const nextCode = [...loginCode]
     if (!digits) {
-      onLoginCodeChange?.(`${loginCode.slice(0, index)}${loginCode.slice(index + 1)}`)
+      nextCode[index] = ''
+      onLoginCodeChange?.(nextCode)
       return
     }
 
-    const nextCode = `${loginCode.slice(0, index)}${digits}${loginCode.slice(index + digits.length)}`.slice(0, 6)
+    digits.split('').forEach((digit, offset) => {
+      nextCode[index + offset] = digit
+    })
     const nextIndex = Math.min(index + digits.length, 5)
-    if (nextCode === loginCode) {
+    if (nextCode.every((digit, digitIndex) => digit === loginCode[digitIndex])) {
       codeInputRefs.current[nextIndex]?.focus()
       return
     }
@@ -2568,20 +2572,19 @@ function AuthPage({
                           maxLength={6}
                           name={`code-${index + 1}`}
                           onChange={(event) => updateCodeDigit(index, event.target.value)}
-                          onFocus={(event) => {
-                            if (index > loginCode.length) {
-                              codeInputRefs.current[loginCode.length]?.focus()
-                              return
-                            }
-                            event.currentTarget.select()
-                          }}
+                          onFocus={(event) => event.currentTarget.select()}
                           onKeyDown={(event) => {
                             if (event.key === 'Backspace') {
                               event.preventDefault()
-                              const removeIndex = index < loginCode.length ? index : index - 1
-                              if (removeIndex >= 0) {
-                                onLoginCodeChange?.(`${loginCode.slice(0, removeIndex)}${loginCode.slice(removeIndex + 1)}`)
-                                codeInputRefs.current[Math.max(0, removeIndex - 1)]?.focus()
+                              if (loginCode[index]) {
+                                const nextCode = [...loginCode]
+                                nextCode[index] = ''
+                                onLoginCodeChange?.(nextCode)
+                              } else if (index > 0 && loginCode[index - 1]) {
+                                const nextCode = [...loginCode]
+                                nextCode[index - 1] = ''
+                                onLoginCodeChange?.(nextCode)
+                                codeInputRefs.current[index - 1]?.focus()
                               }
                             } else if (event.key === 'ArrowLeft' && index > 0) {
                               event.preventDefault()
