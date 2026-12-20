@@ -1494,7 +1494,6 @@ function JournalApp({
               <div className="panel-heading"><h2>Gear profiles{!data.profiles.length && <RequirementMark label="Gear profile" />}</h2><button className="button button-outline" disabled={equipmentKinds.some((kind) => !data.equipment.some((item) => item.type === kind))} onClick={() => openModal('profile')} type="button">Create profile</button></div>
               {data.profiles.map((profile) => <button aria-label={`View ${profile.name} gear profile details`} className="profile-card profile-card-button" key={profile.id} onClick={() => openRecordDetails({ kind: 'profile', id: profile.id })} type="button"><span className="profile-card-heading"><strong>{profile.name}</strong></span><span className="gear-tags">{profile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{equipmentItemLabel(item.type)}: {item.name}</span>)}</span>{profile.id === previousBrew?.profileId && <span className="profile-card-footer"><span className="default-pill last-used-pill">Last used</span></span>}</button>)}
               {!data.profiles.length && <EmptyState title="No profiles" text="Add one of each gear type to create a profile." />}
-              {equipmentKinds.some((kind) => !data.equipment.some((item) => item.type === kind)) && <p className="profile-requirement">Add one brewer, kettle, grinder, and scale.</p>}
             </section>
           </div>
         )}
