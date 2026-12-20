@@ -1333,7 +1333,7 @@ function JournalApp({
             <strong className="topbar-brand-name">coflog</strong>
           </div>
           <div className="topbar-actions">
-            <button aria-label="Settings" className="settings-button" onClick={() => openModal('settings')} title="Settings" type="button"><Settings aria-hidden="true" size={16} /></button>
+            <button aria-label="Settings" className="settings-button" onClick={() => openModal('settings')} title="Settings" type="button"><Settings aria-hidden="true" size={20} /></button>
           </div>
         </header>
 
