@@ -329,17 +329,15 @@ h1, h2, h3, p { margin-top: 0; }
 .settings-preferences { gap: 13px; }
 .settings-section { display: grid; gap: 12px; }
 .settings-section > h3 { margin: 0; font-size: 14px; }
-.settings-account, .settings-danger, .settings-community { padding-top: 14px; border-top: 1px solid #bbb; }
+.settings-account, .settings-data, .settings-danger, .settings-community { padding-top: 14px; border-top: 1px solid #bbb; }
 .settings-account-email { display: grid; gap: 3px; }
 .settings-account-email > span { color: #666; font-size: 10px; }
 .settings-account-email > strong { overflow-wrap: anywhere; color: #111; font-size: 11px; font-weight: 600; }
-.settings-account-actions { display: grid; justify-items: start; gap: 11px; }
-.settings-account-actions > .button, .settings-account-export > .button, .settings-danger > .button { min-width: 132px; }
-.settings-account-export { display: grid; justify-items: start; gap: 6px; }
-.settings-account-export p, .settings-danger > p, .settings-community p { margin: 0; color: #555; font-size: 10px; line-height: 1.45; }
+.settings-account > .button, .settings-data > .button, .settings-danger > .button { justify-self: start; min-width: 132px; }
+.settings-data > p, .settings-danger > p, .settings-community p { margin: 0; color: #555; font-size: 10px; line-height: 1.45; }
 .settings-community a { width: fit-content; color: #394b3b; font-size: 10px; text-underline-offset: 3px; }
 .settings-delete-button { justify-self: start; border-color: #a34e43; color: #a34e43; }
-.settings-danger > .form-error, .settings-account-actions > .form-error { margin: 0; }
+.settings-danger > .form-error { margin: 0; }
 .settings-note { display: flex; align-items: flex-start; gap: 10px; padding: 11px; border-radius: 7px; color: #677661; background: #f0f3ed; }
 .settings-note p { margin: 0; color: #7d8778; font-size: 9px; line-height: 1.55; }
 .brew-detail { display: grid; gap: 15px; }
@@ -478,6 +476,8 @@ h1, h2, h3, p { margin-top: 0; }
 .auth-card h1 { margin: 0 0 9px; color: #273026; font-family: var(--serif); font-size: 29px; font-weight: 400; letter-spacing: -.5px; line-height: 1.15; }
 .auth-copy { margin: 0 0 25px; color: #858b81; font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
 .auth-form { display: grid; gap: 15px; }
+.auth-form .text-button { justify-self: start; min-height: 36px; }
+.auth-code-form { margin-top: 19px; padding-top: 18px; border-top: 1px solid #e8e9e3; }
 .auth-form .field input { min-height: 43px; font-size: 12px; }
 .auth-submit { width: 100%; min-height: 43px; }
 .auth-secondary { width: 100%; margin-top: 15px; }
@@ -498,6 +498,7 @@ h1, h2, h3, p { margin-top: 0; }
   .auth-card { padding: 27px 22px; }
   .auth-brand { margin-bottom: 29px; }
   .auth-card h1 { font-size: 26px; }
+  .auth-form .text-button { min-height: 44px; }
   .storage-warning { align-items: flex-start; margin: 10px 13px 0; }
 }
 
@@ -1092,7 +1093,7 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   .next-step strong { font-size: 10px; }
   .next-step span { font-size: 12px; }
   .settings-section > h3 { font-size: 16px; }
-  .settings-account-email > span, .settings-account-export p,
+  .settings-account-email > span, .settings-data > p,
   .settings-danger > p, .settings-community p, .settings-note p { font-size: 13px; }
   .settings-account-email > strong { font-size: 14px; }
   .settings-community a { font-size: 13px; }

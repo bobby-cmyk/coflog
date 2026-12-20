@@ -1762,23 +1762,22 @@ function JournalApp({
               <section aria-labelledby="settings-account-title" className="settings-section settings-account">
                 <h3 id="settings-account-title">Account</h3>
                 <div className="settings-account-email"><span>Signed in as</span><strong>{user.email}</strong></div>
-                <div className="settings-account-actions">
-                  <div className="settings-account-export">
-                    <button className="button button-outline" disabled={deleteBusy} onClick={() => void exportData()} type="button">Export data</button>
-                    <p>Download your journal as a ZIP of CSV files.</p>
-                  </div>
-                  {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
-                  <button
-                    className="button button-outline"
-                    disabled={deleteBusy}
-                    onClick={() => {
-                      void saveBeforeSignOut()
-                    }}
-                    type="button"
-                  >
-                    Sign out
-                  </button>
-                </div>
+                <button
+                  className="button button-outline"
+                  disabled={deleteBusy}
+                  onClick={() => {
+                    void saveBeforeSignOut()
+                  }}
+                  type="button"
+                >
+                  Sign out
+                </button>
+                {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
+              </section>
+              <section aria-labelledby="settings-data-title" className="settings-section settings-data">
+                <h3 id="settings-data-title">Data</h3>
+                <p>Download your journal as CSV files in a ZIP. Includes coffee bags, brews, water, recipes, gear, gear profiles, and preferences.</p>
+                <button className="button button-outline" disabled={deleteBusy} onClick={() => void exportData()} type="button">Export data</button>
               </section>
               <section aria-labelledby="settings-danger-title" className="settings-section settings-danger">
                 <h3 id="settings-danger-title">Danger zone</h3>
@@ -2107,8 +2106,11 @@ function App() {
   const [journal, setJournal] = useState<AppData | null>(null)
   const [localJournal, setLocalJournal] = useState<AppData | null>(null)
   const [email, setEmail] = useState('')
+  const [loginCode, setLoginCode] = useState('')
+  const [hasLoginCode, setHasLoginCode] = useState(false)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
+  const [codeError, setCodeError] = useState('')
   const [busy, setBusy] = useState(false)
   const [resendCooldownSeconds, setResendCooldownSeconds] = useState(0)
   const [importWarning, setImportWarning] = useState('')
@@ -2218,6 +2220,7 @@ function App() {
     event.preventDefault()
     setBusy(true)
     setError('')
+    setCodeError('')
     setNotice('')
     try {
       const response = await fetch('/api/auth/request-link', {
@@ -2242,10 +2245,39 @@ function App() {
         }
         return
       }
-      setNotice(result.message ?? 'Please check your inbox and open the link on this device.')
+      setNotice(result.message ?? 'Check your inbox. Use the link in your browser, or enter the code here.')
+      setLoginCode('')
+      setHasLoginCode(true)
       setResendCooldownSeconds(30)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Could not send a sign-in link.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function verifyLoginCode(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setCodeError('')
+    try {
+      const response = await fetch('/api/auth/verify-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, code: loginCode }),
+      })
+      if (!response.ok) throw new Error(await responseError(response, 'This sign-in code is invalid or has expired.'))
+      const result = await response.json() as { user: JournalUser }
+      setLoginCode('')
+      setHasLoginCode(false)
+      try {
+        await loadJournalFor(result.user)
+      } catch (requestError) {
+        setError(requestError instanceof Error ? requestError.message : 'Could not load your journal.')
+        setStatus('error')
+      }
+    } catch (requestError) {
+      setCodeError(requestError instanceof Error ? requestError.message : 'Could not verify this sign-in code.')
     } finally {
       setBusy(false)
     }
@@ -2368,10 +2400,22 @@ function App() {
         busy={busy}
         resendCooldownSeconds={resendCooldownSeconds}
         email={email}
+        codeSent={hasLoginCode}
+        loginCode={loginCode}
         error={error}
+        codeError={codeError}
         notice={notice}
         onEmailChange={setEmail}
+        onChangeEmail={() => {
+          setHasLoginCode(false)
+          setLoginCode('')
+          setCodeError('')
+          setNotice('')
+          setError('')
+        }}
+        onLoginCodeChange={setLoginCode}
         onRequestLink={requestLink}
+        onVerifyCode={verifyLoginCode}
       />
     )
   }
@@ -2410,20 +2454,32 @@ function AuthPage({
   busy = false,
   resendCooldownSeconds = 0,
   email = '',
+  codeSent = false,
+  loginCode = '',
   notice = '',
   error = '',
+  codeError = '',
   onEmailChange,
+  onChangeEmail,
+  onLoginCodeChange,
   onRequestLink,
+  onVerifyCode,
   onRetry,
 }: {
   loading?: boolean
   busy?: boolean
   resendCooldownSeconds?: number
   email?: string
+  codeSent?: boolean
+  loginCode?: string
   notice?: string
   error?: string
+  codeError?: string
   onEmailChange?: (email: string) => void
+  onChangeEmail?: () => void
+  onLoginCodeChange?: (code: string) => void
   onRequestLink?: (event: FormEvent<HTMLFormElement>) => void
+  onVerifyCode?: (event: FormEvent<HTMLFormElement>) => void
   onRetry?: () => void
 }) {
   return (
@@ -2450,18 +2506,41 @@ function AuthPage({
             <form className="auth-form" onSubmit={onRequestLink}>
               <label className="field">
                 <span className="field-label">Email</span>
-                <input autoComplete="email" autoFocus maxLength={254} name="email" onChange={(event) => onEmailChange?.(event.target.value)} required type="email" value={email} />
+                <input autoComplete="email" autoFocus maxLength={254} name="email" onChange={(event) => onEmailChange?.(event.target.value)} readOnly={codeSent} required type="email" value={email} />
               </label>
+              {codeSent && <button className="text-button" onClick={onChangeEmail} type="button">Use a different email</button>}
               {error && <p className="auth-message error" role="alert">{error}</p>}
               <button className="button button-dark auth-submit" disabled={busy || resendCooldownSeconds > 0} type="submit">
                 {busy
-                  ? (import.meta.env.DEV ? 'Opening…' : 'Sending link…')
+                  ? (import.meta.env.DEV ? 'Opening…' : 'Sending sign-in email…')
                   : resendCooldownSeconds > 0
-                    ? `Sign-in link sent · ${resendCooldownSeconds}s`
-                    : (import.meta.env.DEV ? 'Open journal' : 'Send one-time link')}
+                    ? `Sign-in email sent · ${resendCooldownSeconds}s`
+                    : (import.meta.env.DEV ? 'Open journal' : 'Send sign-in email')}
               </button>
               {notice && <p className="auth-message success" role="status">{notice}</p>}
             </form>
+            {codeSent && (
+              <form className="auth-form auth-code-form" onSubmit={onVerifyCode}>
+                <label className="field">
+                  <span className="field-label">One-time code</span>
+                  <input
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    maxLength={6}
+                    onChange={(event) => onLoginCodeChange?.(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                    pattern="\d{6}"
+                    required
+                    type="text"
+                    value={loginCode}
+                  />
+                </label>
+                {codeError && <p className="auth-message error" role="alert">{codeError}</p>}
+                <button className="button button-dark auth-submit" disabled={busy} type="submit">
+                  {busy ? 'Checking code…' : 'Sign in with code'}
+                </button>
+                <p className="auth-message">Using the code invalidates the email link.</p>
+              </form>
+            )}
           </>
         )}
       </section>

@@ -38,6 +38,8 @@ interface RequestContext {
 
 const SESSION_COOKIE = 'cofger_session'
 const MAGIC_LINK_TTL = 15 * 60 * 1000
+const LOGIN_CODE_LENGTH = 6
+const LOGIN_CODE_MAX_ATTEMPTS = 5
 const SESSION_TTL = 30 * 24 * 60 * 60 * 1000
 const LOGIN_RATE_WINDOW = 15 * 60 * 1000
 const LOGIN_RATE_LIMIT = 3
@@ -110,8 +112,24 @@ function randomToken(): string {
   return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 }
 
+function randomLoginCode(): string {
+  const range = 1_000_000
+  const limit = Math.floor(2 ** 32 / range) * range
+  const value = new Uint32Array(1)
+  do {
+    crypto.getRandomValues(value)
+  } while (value[0] >= limit)
+  return String(value[0] % range).padStart(LOGIN_CODE_LENGTH, '0')
+}
+
 async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+async function hashLoginCode(code: string, secret: string): Promise<string> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const digest = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`cofger:login-code:v1:${code}`))
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 
@@ -180,9 +198,8 @@ async function createSession(request: Request, env: Env, email: string): Promise
 async function requestLoginLink(request: Request, env: Env): Promise<Response> {
   if (!hasExpectedOrigin(request, env)) return errorResponse('Request origin is not allowed.', 403)
   const localAuthBypass = isLocalAuthBypass(env)
-  if (!localAuthBypass && (!env.RESEND_API_KEY || !env.EMAIL_FROM)) {
-    return errorResponse('Sign-in email is not configured. Set RESEND_API_KEY and EMAIL_FROM.', 503)
-  }
+  const resendApiKey = env.RESEND_API_KEY
+  const emailFrom = env.EMAIL_FROM
 
   const body = await readJson(request, 4096)
   if (body instanceof Response) return body
@@ -196,6 +213,9 @@ async function requestLoginLink(request: Request, env: Env): Promise<Response> {
   }
 
   if (localAuthBypass) return createSession(request, env, email)
+  if (!resendApiKey || !emailFrom) {
+    return errorResponse('Sign-in email is not configured. Set RESEND_API_KEY and EMAIL_FROM.', 503)
+  }
 
   const now = Date.now()
   await env.DB.prepare('DELETE FROM login_requests WHERE created_at < ?').bind(now - 24 * 60 * 60 * 1000).run()
@@ -236,11 +256,13 @@ async function requestLoginLink(request: Request, env: Env): Promise<Response> {
 
   const token = randomToken()
   const tokenHash = await sha256(token)
+  const code = randomLoginCode()
+  const codeHash = await hashLoginCode(code, resendApiKey)
   await env.DB.prepare('DELETE FROM magic_links WHERE expires_at < ? OR used_at IS NOT NULL').bind(now).run()
   await env.DB.prepare(
-    'INSERT INTO magic_links (token_hash, email, expires_at, used_at) VALUES (?, ?, ?, NULL)',
+    'INSERT INTO magic_links (token_hash, email, expires_at, used_at, code_hash, failed_attempts) VALUES (?, ?, ?, NULL, ?, 0)',
   )
-    .bind(tokenHash, email, now + MAGIC_LINK_TTL)
+    .bind(tokenHash, email, now + MAGIC_LINK_TTL, codeHash)
     .run()
 
   const link = new URL('/', appOrigin(request, env))
@@ -251,15 +273,15 @@ async function requestLoginLink(request: Request, env: Env): Promise<Response> {
     emailResponse = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        Authorization: `Bearer ${resendApiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        from: env.EMAIL_FROM,
+        from: emailFrom,
         to: [email],
-        subject: 'Your Cofger sign-in link',
-        html: `<p>Use this link to sign in to Cofger. It expires in 15 minutes. For automatic sign-in, open the link on the same device where you requested it.</p><p><a href="${escapeHtml(link.href)}">Sign in to Cofger</a></p><p>If you didn't request this link, you can ignore this email.</p>`,
-        text: `Use this link to sign in to Cofger. It expires in 15 minutes. For automatic sign-in, open the link on the same device where you requested it.\n\n${link.href}\n\nIf you didn't request this link, you can ignore this email.`,
+        subject: 'Your Cofger sign-in link and code',
+        html: `<p>Use this link to sign in to Cofger in the browser it opens:</p><p><a href="${escapeHtml(link.href)}">Sign in to Cofger</a></p><p>To sign in to the Cofger Home Screen app, return to the app and enter this code instead: <strong>${code}</strong></p><p>The link and code both expire in 15 minutes. Using either one invalidates the other.</p><p>If you didn't request this link, you can ignore this email.</p>`,
+        text: `Use this link to sign in to Cofger in the browser it opens:\n${link.href}\n\nTo sign in to the Cofger Home Screen app, return to the app and enter this code instead: ${code}\n\nThe link and code both expire in 15 minutes. Using either one invalidates the other.\n\nIf you didn't request this link, you can ignore this email.`,
       }),
     })
   } catch (error) {
@@ -274,8 +296,14 @@ async function requestLoginLink(request: Request, env: Env): Promise<Response> {
     return errorResponse('Could not send the sign-in email. Please try again.', 502)
   }
 
+  await env.DB.prepare(
+    'UPDATE magic_links SET used_at = ? WHERE email = ? AND token_hash != ? AND used_at IS NULL',
+  )
+    .bind(now, email, tokenHash)
+    .run()
+
   return jsonResponse({
-    message: 'Please check your inbox and open the link on this device.',
+    message: 'Check your inbox. Use the link to sign in in the browser it opens, or enter the code here to sign in to this app.',
   })
 }
 
@@ -304,6 +332,61 @@ async function verifyLoginLink(request: Request, env: Env): Promise<Response> {
   if (consumed.meta?.changes !== 1) return errorResponse('This sign-in link is invalid or has expired.', 400)
 
   return createSession(request, env, magicLink.email)
+}
+
+async function verifyLoginCode(request: Request, env: Env): Promise<Response> {
+  if (!hasExpectedOrigin(request, env)) return errorResponse('Request origin is not allowed.', 403)
+  const body = await readJson(request, 4096)
+  if (body instanceof Response) return body
+  if (
+    !isRecord(body)
+    || typeof body.email !== 'string'
+    || typeof body.code !== 'string'
+    || body.code.length !== LOGIN_CODE_LENGTH
+    || !/^\d{6}$/.test(body.code)
+  ) {
+    return errorResponse('Enter the email address and 6-digit code from your sign-in email.', 400)
+  }
+
+  if (!env.RESEND_API_KEY) return errorResponse('Sign-in email is not configured.', 503)
+
+  const email = body.email.trim().toLowerCase()
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return errorResponse('Enter the email address and 6-digit code from your sign-in email.', 400)
+  }
+
+  const now = Date.now()
+  const challenge = await env.DB.prepare(
+    'SELECT token_hash, code_hash, failed_attempts FROM magic_links WHERE email = ? AND expires_at > ? AND used_at IS NULL ORDER BY expires_at DESC LIMIT 1',
+  )
+    .bind(email, now)
+    .first<{ token_hash: string; code_hash: string | null; failed_attempts: number }>()
+
+  if (!challenge || !challenge.code_hash || challenge.failed_attempts >= LOGIN_CODE_MAX_ATTEMPTS) {
+    return errorResponse('This sign-in code is invalid or has expired.', 400)
+  }
+
+  const codeHash = await hashLoginCode(body.code, env.RESEND_API_KEY)
+  if (codeHash !== challenge.code_hash) {
+    await env.DB.prepare(
+      `UPDATE magic_links
+       SET failed_attempts = failed_attempts + 1,
+           used_at = CASE WHEN failed_attempts + 1 >= ? THEN ? ELSE used_at END
+       WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? AND failed_attempts < ?`,
+    )
+      .bind(LOGIN_CODE_MAX_ATTEMPTS, now, challenge.token_hash, now, LOGIN_CODE_MAX_ATTEMPTS)
+      .run()
+    return errorResponse('This sign-in code is invalid or has expired.', 400)
+  }
+
+  const consumed = await env.DB.prepare(
+    'UPDATE magic_links SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ? AND failed_attempts < ?',
+  )
+    .bind(now, challenge.token_hash, now, LOGIN_CODE_MAX_ATTEMPTS)
+    .run()
+  if (consumed.meta?.changes !== 1) return errorResponse('This sign-in code is invalid or has expired.', 400)
+
+  return createSession(request, env, email)
 }
 
 async function journalEndpoint(request: Request, env: Env): Promise<Response> {
@@ -365,6 +448,10 @@ export async function onRequest({ request, env }: RequestContext): Promise<Respo
 
     if (pathname === '/api/auth/verify' && request.method === 'POST') {
       return await verifyLoginLink(request, env)
+    }
+
+    if (pathname === '/api/auth/verify-code' && request.method === 'POST') {
+      return await verifyLoginCode(request, env)
     }
 
     if (pathname === '/api/auth/me' && request.method === 'GET') {
