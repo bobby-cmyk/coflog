@@ -1305,6 +1305,38 @@ function JournalApp({
     setToast('Coffee bag deleted')
   }
 
+  const duplicateBean = (id: string) => {
+    const bean = beansById.get(id)
+    if (!bean) {
+      setToast('This coffee bag is no longer available.')
+      return
+    }
+    if (!window.confirm(`Duplicate "${bean.name}" as a new coffee bag? Roast and purchase dates will be cleared.`)) return
+
+    const baseName = `${bean.name} copy`
+    let name = baseName
+    let suffix = 2
+    while (data.beans.some((existingBean) => existingBean.name === name)) {
+      name = `${baseName} ${suffix}`
+      suffix += 1
+    }
+
+    const duplicate: CoffeeBean = {
+      ...bean,
+      id: uid(),
+      name,
+      remainingG: bean.weightG,
+      finished: false,
+      roastedAt: '',
+      purchasedAt: '',
+      color: beanColors[data.beans.length % beanColors.length],
+      addedAt: dateInputValue(),
+    }
+    setData((current) => ({ ...current, beans: [duplicate, ...current.beans] }))
+    setSelectedBeanId(duplicate.id)
+    setToast('Coffee bag duplicated')
+  }
+
   const deleteWater = (id: string) => {
     const water = watersById.get(id)
     if (!water) {
@@ -1511,6 +1543,7 @@ function JournalApp({
                     <div className="bean-detail-actions">
                       <button className="button button-outline" onClick={() => toggleBeanFinished(selectedBean.id)} type="button">{selectedBean.finished ? 'Mark active' : 'Mark finished'}</button>
                       <button className="button button-outline" onClick={() => openEditModal({ kind: 'coffee', id: selectedBean.id })} type="button">Edit</button>
+                      <button className="button button-outline" onClick={() => duplicateBean(selectedBean.id)} type="button">Duplicate</button>
                       <button className="button button-outline" onClick={() => deleteBean(selectedBean.id)} type="button">Delete</button>
                     </div>
                   </div>
