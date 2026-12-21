@@ -1541,15 +1541,17 @@ function JournalApp({
                     </div>
                     {selectedBean.remarks && <div className="bean-remarks"><span>Notes</span><p>{selectedBean.remarks}</p></div>}
                     <div className="bean-detail-actions">
-                      <button className="button button-outline" onClick={() => toggleBeanFinished(selectedBean.id)} type="button">{selectedBean.finished ? 'Mark active' : 'Mark finished'}</button>
                       <button className="button button-outline" onClick={() => openEditModal({ kind: 'coffee', id: selectedBean.id })} type="button">Edit</button>
                       <button className="button button-outline" onClick={() => duplicateBean(selectedBean.id)} type="button">Duplicate</button>
                       <button className="button button-outline" onClick={() => deleteBean(selectedBean.id)} type="button">Delete</button>
                     </div>
+                    <div className="bean-status-action">
+                      <button className="button button-outline" onClick={() => toggleBeanFinished(selectedBean.id)} type="button">{selectedBean.finished ? 'Mark active' : 'Mark finished'}</button>
+                    </div>
                   </div>
                 </section>
                 <section className="panel bag-brews-panel">
-                  <div className="panel-heading recent-heading"><h2>{selectedBeanBrews.length} {selectedBeanBrews.length === 1 ? 'brew' : 'brews'}</h2><button className="button button-outline" disabled={selectedBean.finished} onClick={() => openBrewForm(selectedBean.id)} title={selectedBean.finished ? 'Mark this bag active to log another brew' : undefined} type="button">Log brew</button></div>
+                  <div className="panel-heading recent-heading"><h2>{selectedBeanBrews.length} {selectedBeanBrews.length === 1 ? 'brew' : 'brews'}</h2><button className="button button-dark" disabled={selectedBean.finished} onClick={() => openBrewForm(selectedBean.id)} title={selectedBean.finished ? 'Mark this bag active to log another brew' : undefined} type="button">Log brew</button></div>
                   {selectedBeanBrews.length ? <div className="brew-list">{renderBrewRows(selectedBeanBrews)}</div> : <EmptyState title="No brews yet" text="" />}
                 </section>
               </>
