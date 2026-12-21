@@ -1388,6 +1388,33 @@ function JournalApp({
     setToast('Gear profile deleted')
   }
 
+  const duplicateProfile = (id: string) => {
+    const profile = profilesById.get(id)
+    if (!profile) {
+      setToast('This gear profile is no longer available.')
+      return
+    }
+    if (!window.confirm(`Duplicate the "${profile.name}" gear profile?`)) return
+
+    const baseName = `${profile.name} copy`
+    let name = baseName
+    let suffix = 2
+    while (data.profiles.some((existingProfile) => existingProfile.name === name)) {
+      name = `${baseName} ${suffix}`
+      suffix += 1
+    }
+
+    const duplicate: EquipmentProfile = {
+      ...profile,
+      id: uid(),
+      name,
+      addedAt: dateInputValue(),
+    }
+    setData((current) => ({ ...current, profiles: [duplicate, ...current.profiles] }))
+    setViewRecord({ kind: 'profile', id: duplicate.id })
+    setToast('Gear profile duplicated')
+  }
+
   const openBeanDetails = (beanId: string) => {
     setSelectedBeanId(beanId)
     setActiveSection('coffee')
@@ -1706,6 +1733,7 @@ function JournalApp({
             </section>
             {!returnToBrewId && (
               <RecordDetailActions
+                onDuplicate={() => duplicateProfile(viewedProfile.id)}
                 onDelete={() => deleteProfile(viewedProfile.id)}
                 onEdit={() => openEditModal({ kind: 'profile', id: viewedProfile.id })}
               />
@@ -2164,10 +2192,11 @@ function FormActions({ onCancel, submitLabel }: { onCancel: () => void; submitLa
   return <div className="form-actions"><button className="button button-light" onClick={onCancel} type="button">Cancel</button><button className="button button-dark" type="submit">{submitLabel} <ArrowRight size={15} /></button></div>
 }
 
-function RecordDetailActions({ onEdit, onDelete }: { onEdit: () => void; onDelete: () => void }) {
+function RecordDetailActions({ onEdit, onDelete, onDuplicate }: { onEdit: () => void; onDelete: () => void; onDuplicate?: () => void }) {
   return (
     <div className="record-detail-actions">
       <button className="button button-outline" onClick={onEdit} type="button">Edit</button>
+      {onDuplicate && <button className="button button-outline" onClick={onDuplicate} type="button">Duplicate</button>}
       <button className="button button-danger" onClick={onDelete} type="button">Delete</button>
     </div>
   )
