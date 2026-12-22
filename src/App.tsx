@@ -1913,14 +1913,14 @@ function JournalApp({
                   <input aria-label="Maximum elevation" defaultValue={editingBean?.elevationMax ?? ''} max={FIELD_LIMITS.elevationMasl} min="0" name="elevationMax" onChange={() => { manualElevationTouched.current = true }} placeholder="To" type="number" />
                 </div>
               </Field>
-              <Field label="Varietal"><TagInput initialValues={editingBean?.varietals ?? []} name="varietals" placeholder="Type a varietal (Enter or comma to add)" suggestions={coffeeVarietalSuggestions} /></Field>
+              <TagInput initialValues={editingBean?.varietals ?? []} label="Varietal" name="varietals" placeholder="Type a varietal (Enter or comma to add)" suggestions={coffeeVarietalSuggestions} />
               <Field label="Processing"><input defaultValue={editingBean?.process ?? ''} list="coffee-processing-options" maxLength={FIELD_LIMITS.text} name="process" onChange={(event) => { if (event.currentTarget.form) updateGeneratedBeanName(event.currentTarget.form) }} placeholder="Washed" required /></Field>
               <datalist id="coffee-processing-options">
                 {coffeeProcessingOptions.map((option) => <option key={option} value={option} />)}
               </datalist>
               <Field label="Roaster"><input defaultValue={editingBean?.roaster ?? ''} maxLength={FIELD_LIMITS.text} name="roaster" placeholder="e.g. September Coffee" required /></Field>
               <Field label="Bag name"><input defaultValue={editingBean?.name ?? ''} maxLength={FIELD_LIMITS.text} name="name" onChange={() => { manualBeanName.current = true }} placeholder="Generated from origin and processing" required /></Field>
-              <Field label="Tasting notes" optional><TagInput initialValues={editingBean?.notes ?? []} name="notes" placeholder="Type a tasting note (Enter or comma to add)" required={false} suggestions={coffeeTastingNoteSuggestions} /></Field>
+              <TagInput initialValues={editingBean?.notes ?? []} label="Tasting notes" name="notes" placeholder="Type a tasting note (Enter or comma to add)" required={false} suggestions={coffeeTastingNoteSuggestions} />
               <div className="form-row two-col">
                 <Field label="Price" unit={data.currency}><input defaultValue={editingBean?.price ?? 25} max={FIELD_LIMITS.coffeeBagPrice} min="0" name="price" placeholder="25.00" required step="0.01" type="number" /></Field>
                 <Field label="Bag weight" unit="g"><input defaultValue={editingBean?.weightG ?? 250} max={FIELD_LIMITS.coffeeBagWeightG} min="1" name="weightG" placeholder="250" required type="number" /></Field>
@@ -2144,7 +2144,7 @@ function EmptyState({ title, text }: { title: string; text?: string }) {
   return <div className="empty-state"><strong>{title}</strong>{text && <p>{text}</p>}</div>
 }
 
-function TagInput({ initialValues, name, placeholder, required = true, suggestions = [] }: { initialValues: string[]; name: string; placeholder: string; required?: boolean; suggestions?: string[] }) {
+function TagInput({ initialValues, label, name, placeholder, required = true, suggestions = [] }: { initialValues: string[]; label: string; name: string; placeholder: string; required?: boolean; suggestions?: string[] }) {
   const [values, setValues] = useState(initialValues)
   const [draft, setDraft] = useState('')
   const [limitMessage, setLimitMessage] = useState('')
@@ -2173,43 +2173,47 @@ function TagInput({ initialValues, name, placeholder, required = true, suggestio
   }
 
   return (
-    <div className="tag-input-control">
-      {values.length > 0 && <div className="tag-input-chips">{values.map((value) => (
-        <span className="tag-input-chip" key={value}>
-          {value}
-          <button aria-label={`Remove ${value}`} onClick={() => { setValues((current) => current.filter((item) => item !== value)); setLimitMessage('') }} type="button">×</button>
-        </span>
-      ))}</div>}
-      <input
-        list={suggestions.length ? `${name}-suggestions` : undefined}
-        name={`${name}Entry`}
-        onBlur={() => addValues(draft)}
-        onChange={(event) => { setDraft(event.target.value); setLimitMessage('') }}
-        aria-describedby={`${name}-limits`}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ',') {
-            event.preventDefault()
-            addValues(draft)
-          } else if (event.key === 'Backspace' && !draft && values.length) {
-            setValues((current) => current.slice(0, -1))
-          }
-        }}
-        placeholder={placeholder}
-        required={required && values.length === 0}
-        maxLength={FIELD_LIMITS.tags * (FIELD_LIMITS.tag + 2)}
-        title={`Up to ${FIELD_LIMITS.tags} items, ${FIELD_LIMITS.tag} characters each`}
-        type="text"
-        value={draft}
-      />
-      <p className="form-hint" id={`${name}-limits`} role="status">
-        {limitMessage || `Up to ${FIELD_LIMITS.tags} items, ${FIELD_LIMITS.tag} characters each.`}
-      </p>
-      {suggestions.length > 0 && (
-        <datalist id={`${name}-suggestions`}>
-          {suggestions.map((suggestion) => <option key={suggestion} value={suggestion} />)}
-        </datalist>
-      )}
-      <input name={name} type="hidden" value={values.join(', ')} />
+    <div className={`field${required ? '' : ' field-optional'}`}>
+      <label className="field-label" htmlFor={`${name}-entry`}>{label}</label>
+      <div className="tag-input-control">
+        {values.length > 0 && <div className="tag-input-chips">{values.map((value) => (
+          <span className="tag-input-chip" key={value}>
+            {value}
+            <button aria-label={`Remove ${value}`} onClick={() => { setValues((current) => current.filter((item) => item !== value)); setLimitMessage('') }} type="button">×</button>
+          </span>
+        ))}</div>}
+        <input
+          id={`${name}-entry`}
+          list={suggestions.length ? `${name}-suggestions` : undefined}
+          name={`${name}Entry`}
+          onBlur={() => addValues(draft)}
+          onChange={(event) => { setDraft(event.target.value); setLimitMessage('') }}
+          aria-describedby={`${name}-limits`}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ',') {
+              event.preventDefault()
+              addValues(draft)
+            } else if (event.key === 'Backspace' && !draft && values.length) {
+              setValues((current) => current.slice(0, -1))
+            }
+          }}
+          placeholder={placeholder}
+          required={required && values.length === 0}
+          maxLength={FIELD_LIMITS.tags * (FIELD_LIMITS.tag + 2)}
+          title={`Up to ${FIELD_LIMITS.tags} items, ${FIELD_LIMITS.tag} characters each`}
+          type="text"
+          value={draft}
+        />
+        <p className="form-hint" id={`${name}-limits`} role="status">
+          {limitMessage || `Up to ${FIELD_LIMITS.tags} items, ${FIELD_LIMITS.tag} characters each.`}
+        </p>
+        {suggestions.length > 0 && (
+          <datalist id={`${name}-suggestions`}>
+            {suggestions.map((suggestion) => <option key={suggestion} value={suggestion} />)}
+          </datalist>
+        )}
+        <input name={name} type="hidden" value={values.join(', ')} />
+      </div>
     </div>
   )
 }
