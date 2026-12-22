@@ -22,9 +22,12 @@ import {
 } from './model'
 import { coffeeOriginRegions, estimateCoffeeOriginElevation } from './coffeeOrigins'
 import { getCurrencyOptions } from './currencies'
+import { newDraftKey, readDrafts, writeDraft, type JournalDraft } from './journalDrafts'
 import {
   canSelectMainTasteNote,
+  formatDrawdown,
   formatTemperature,
+  getDrawdownFields,
   getLatestBrew,
   getDefaultBeanId,
   getDefaultBrewTemperature,
@@ -33,6 +36,7 @@ import {
   getRemainingBagWeight,
   getStoredBrewTemperature,
   getUniqueCopyName,
+  hasEnoughCoffeeForBrew,
   hasValidMainTasteSelection,
   isProfileUsable,
   reconcileBagAfterBrew,
@@ -89,6 +93,14 @@ function formHasOverlongText(form: HTMLFormElement): boolean {
   )
 }
 
+function formHasBlankRequiredText(form: HTMLFormElement): boolean {
+  const blank = Array.from(form.elements).find((element) =>
+    element instanceof HTMLInputElement && element.type === 'text' && element.required && !element.value.trim(),
+  )
+  if (blank instanceof HTMLInputElement) blank.focus()
+  return Boolean(blank)
+}
+
 function KettleIcon({ size }: { size: number }) {
   return (
     <svg aria-hidden="true" fill="none" height={size} stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" viewBox="0 0 24 24" width={size}>
@@ -100,7 +112,7 @@ function KettleIcon({ size }: { size: number }) {
 }
 
 type JournalUser = { id: string; email: string }
-type AppStatus = 'loading' | 'signed-out' | 'error' | 'local-error' | 'importing' | 'ready'
+type AppStatus = 'loading' | 'signed-out' | 'error' | 'local-error' | 'importing' | 'recovering' | 'ready'
 
 const STORAGE_KEY = 'coflog.v1'
 const LOCAL_OWNER_KEY = 'coflog.v1.owner'
@@ -238,6 +250,9 @@ function normalizeJournalData(stored: StoredAppData): AppData {
       delete normalizedBean.elevation
       return {
         ...normalizedBean,
+        remainingG: typeof bean.remainingG === 'number' && Number.isFinite(bean.remainingG)
+          ? Number(bean.remainingG.toFixed(8))
+          : bean.remainingG,
         roastedAt: typeof bean.roastedAt === 'string' ? bean.roastedAt : '',
         country: storedCountry ? storedCountryParts[0] ?? storedCountry : originParts[0] ?? '',
         region: storedRegion || migratedOriginParts.slice(1).join(' · '),
@@ -312,7 +327,8 @@ function formatElevationRange(min?: number, max?: number) {
 }
 
 function formatDate(value: string, options: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' }) {
-  return new Intl.DateTimeFormat(undefined, options).format(new Date(`${value.slice(0, 10)}T12:00:00`))
+  const date = new Date(`${value.slice(0, 10)}T12:00:00`)
+  return Number.isNaN(date.getTime()) ? 'Invalid date' : new Intl.DateTimeFormat(undefined, options).format(date)
 }
 
 function dateInputValue() {
@@ -363,6 +379,24 @@ async function responseError(response: Response, fallback: string): Promise<stri
     // Keep the caller's fallback when the response is not JSON.
   }
   return fallback
+}
+
+async function readCloudJournal(response: Response): Promise<{ data: StoredAppData | null; version: number | null }> {
+  const result = await response.json() as { data: StoredAppData | null; version: unknown }
+  if (
+    (result.data === null && result.version !== null) ||
+    (result.data !== null && (typeof result.version !== 'number' || !Number.isSafeInteger(result.version) || result.version < 0))
+  ) throw new Error('The cloud journal version is invalid. Reload and try again.')
+  if (result.version === null || typeof result.version === 'number') return { data: result.data, version: result.version }
+  throw new Error('The cloud journal version is invalid. Reload and try again.')
+}
+
+async function savedJournalVersion(response: Response): Promise<number> {
+  const result = await response.json() as { version: unknown }
+  if (typeof result.version !== 'number' || !Number.isSafeInteger(result.version) || result.version < 0) {
+    throw new Error('The cloud did not confirm the journal version. Reload and check your recovery copy.')
+  }
+  return result.version
 }
 
 async function getCurrentUser(): Promise<JournalUser | null> {
@@ -462,15 +496,21 @@ function TastingWheel({
 
 function JournalApp({
   initialJournal,
+  initialVersion,
+  recoveredDraft,
   user,
   onSignOut,
   onDeleteAccount,
+  onOpenCloud,
   syncWarning,
 }: {
   initialJournal: AppData
+  initialVersion: number | null
+  recoveredDraft: JournalDraft | null
   user: JournalUser
   onSignOut: () => Promise<void>
   onDeleteAccount: () => Promise<void>
+  onOpenCloud: () => void
   syncWarning: string
 }) {
   const [data, setData] = useState<AppData>(() => ({
@@ -497,13 +537,21 @@ function JournalApp({
   const [signOutError, setSignOutError] = useState('')
   const [deleteError, setDeleteError] = useState('')
   const [deleteBusy, setDeleteBusy] = useState(false)
-  const firstSave = useRef(true)
+  const [saving, setSaving] = useState(Boolean(recoveredDraft))
+  const [draftError, setDraftError] = useState('')
+  const [conflict, setConflict] = useState(false)
+  const [signingOut, setSigningOut] = useState(false)
+  const [draftKey] = useState(() => newDraftKey(user.id))
+  const versionRef = useRef(initialVersion)
+  const savedDataRef = useRef<AppData | null>(recoveredDraft ? null : data)
+  const recoveredDraftRef = useRef(recoveredDraft)
+  const conflictRef = useRef(false)
+  const modalRef = useRef(modal)
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
   const pendingSaveTimer = useRef<number | null>(null)
   const pendingSaveCount = useRef(0)
   const refreshAfterSave = useRef(false)
   const refreshInProgress = useRef(false)
-  const refreshedData = useRef<AppData | null>(null)
   const dataRef = useRef(data)
   const saveErrorRef = useRef(saveError)
   const manualBeanName = useRef(false)
@@ -511,7 +559,21 @@ function JournalApp({
 
   useLayoutEffect(() => {
     dataRef.current = data
-  }, [data])
+    if (data === savedDataRef.current) return
+    try {
+      writeDraft(localStorage, { key: draftKey, data, version: versionRef.current, savedAt: Date.now() })
+      // oxlint-disable-next-line react/set-state-in-effect -- Synchronize the storage warning before the page can close.
+      setDraftError('')
+    } catch (error) {
+      console.error('Could not preserve a journal recovery copy.', error)
+      setDraftError('A recovery copy could not be saved in this browser. Keep this page open until cloud saving succeeds.')
+    }
+    setSaving(true)
+  }, [data, draftKey])
+
+  useLayoutEffect(() => {
+    modalRef.current = modal
+  }, [modal])
 
   useEffect(() => {
     saveErrorRef.current = saveError
@@ -521,22 +583,52 @@ function JournalApp({
     pendingSaveCount.current += 1
     const queuedSave = saveQueue.current.catch(() => undefined).then(async () => {
       try {
+        if (conflictRef.current) throw new Error('Your journal changed elsewhere. Your local recovery copy has been preserved.')
         const response = await fetch('/api/journal', {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(versionRef.current === null ? { 'If-None-Match': '*' } : { 'If-Match': String(versionRef.current) }),
+          },
           body: JSON.stringify(snapshot),
         })
+        if (response.status === 412) {
+          conflictRef.current = true
+          setConflict(true)
+        }
         if (!response.ok) throw new Error(await responseError(response, 'Could not save your journal.'))
+        versionRef.current = await savedJournalVersion(response)
+        savedDataRef.current = snapshot
+        try {
+          if (dataRef.current === snapshot) {
+            localStorage.removeItem(draftKey)
+          } else {
+            writeDraft(localStorage, { key: draftKey, data: dataRef.current, version: versionRef.current, savedAt: Date.now() })
+          }
+          const recovered = recoveredDraftRef.current
+          if (recovered && dataRef.current === snapshot) {
+            const current = readDrafts(localStorage, user.id).find((draft) => draft.key === recovered.key)
+            if (
+              current && current.savedAt === recovered.savedAt && current.version === recovered.version &&
+              JSON.stringify(current.data) === JSON.stringify(recovered.data)
+            ) localStorage.removeItem(recovered.key)
+            recoveredDraftRef.current = null
+          }
+          setDraftError('')
+        } catch (error) {
+          console.error('Could not update the journal recovery copy.', error)
+          setDraftError('Could not update the browser recovery copy. Check browser storage before closing this page.')
+        }
       } finally {
         pendingSaveCount.current -= 1
       }
     })
     saveQueue.current = queuedSave
     return queuedSave
-  }, [])
+  }, [draftKey, user.id])
 
   const refreshJournal = useCallback(async () => {
-    if (document.visibilityState !== 'visible' || refreshInProgress.current) return
+    if (document.visibilityState !== 'visible' || refreshInProgress.current || modalRef.current) return
     if (saveErrorRef.current) {
       refreshAfterSave.current = true
       return
@@ -553,9 +645,10 @@ function JournalApp({
       const response = await fetch('/api/journal', { cache: 'no-store' })
       if (!response.ok) throw new Error(await responseError(response, 'Could not refresh your journal.'))
 
-      const result = await response.json() as { data: StoredAppData | null }
+      const result = await readCloudJournal(response)
       if (
         document.visibilityState !== 'visible'
+        || modalRef.current
         || dataRef.current !== dataAtRequest
         || pendingSaveTimer.current !== null
         || pendingSaveCount.current > 0
@@ -567,8 +660,11 @@ function JournalApp({
 
       if (result.data) {
         const nextData = normalizeJournalData(result.data)
-        refreshedData.current = nextData
+        savedDataRef.current = nextData
+        versionRef.current = result.version
         setData(nextData)
+      } else {
+        versionRef.current = null
       }
     } catch (error) {
       setRefreshError(error instanceof Error ? error.message : 'Could not refresh your journal.')
@@ -590,26 +686,20 @@ function JournalApp({
   }, [refreshJournal])
 
   useEffect(() => {
-    if (firstSave.current) {
-      firstSave.current = false
-      return
-    }
-    if (data === refreshedData.current) {
-      refreshedData.current = null
-      return
-    }
-    refreshedData.current = null
+    if (data === savedDataRef.current || conflictRef.current) return
 
     const timer = window.setTimeout(() => {
       pendingSaveTimer.current = null
       void saveJournal(data).then(() => {
         saveErrorRef.current = ''
         setSaveError('')
+        if (dataRef.current === savedDataRef.current) setSaving(false)
         refreshAfterPendingSave()
       }).catch((error: unknown) => {
         const message = error instanceof Error ? error.message : 'Could not save your journal.'
         saveErrorRef.current = message
         setSaveError(message)
+        setSaving(false)
       })
     }, 500)
     pendingSaveTimer.current = timer
@@ -619,6 +709,21 @@ function JournalApp({
       if (pendingSaveTimer.current === timer) pendingSaveTimer.current = null
     }
   }, [data, refreshAfterPendingSave, retrySave, saveJournal])
+
+  useEffect(() => {
+    if (modal) return
+    const timer = window.setTimeout(() => void refreshJournal(), 0)
+    return () => window.clearTimeout(timer)
+  }, [modal, refreshJournal])
+
+  useEffect(() => {
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (dataRef.current === savedDataRef.current && pendingSaveCount.current === 0) return
+      event.preventDefault()
+    }
+    window.addEventListener('beforeunload', warnBeforeUnload)
+    return () => window.removeEventListener('beforeunload', warnBeforeUnload)
+  }, [])
 
   useEffect(() => {
     const handleReturn = () => {
@@ -636,13 +741,25 @@ function JournalApp({
 
   async function saveBeforeSignOut() {
     setSignOutError('')
+    setSigningOut(true)
     try {
-      await saveJournal(data)
+      if (pendingSaveTimer.current !== null) {
+        window.clearTimeout(pendingSaveTimer.current)
+        pendingSaveTimer.current = null
+      }
+      await saveQueue.current
+      while (dataRef.current !== savedDataRef.current) await saveJournal(dataRef.current)
       saveErrorRef.current = ''
       setSaveError('')
       await onSignOut()
     } catch (error) {
-      setSignOutError(error instanceof Error ? error.message : 'Could not save your journal before signing out.')
+      const message = error instanceof Error ? error.message : 'Could not save your journal before signing out.'
+      saveErrorRef.current = message
+      setSaveError(message)
+      setSaving(false)
+      setSignOutError(message)
+    } finally {
+      setSigningOut(false)
     }
   }
 
@@ -727,12 +844,7 @@ function JournalApp({
   const defaultBrewDose = defaultBrew && defaultBrew.beansG > 0 ? defaultBrew.beansG : 15
   const defaultBrewWater = defaultBrew && defaultBrew.waterG > 0 ? defaultBrew.waterG : 250
   const defaultBrewTemperature = getDefaultBrewTemperature(defaultBrew, data.temperatureUnit)
-  const defaultBrewDrawdownMinutes = defaultBrew?.drawdownSeconds
-    ? Math.floor(defaultBrew.drawdownSeconds / 60)
-    : ''
-  const defaultBrewDrawdownSeconds = defaultBrew?.drawdownSeconds
-    ? defaultBrew.drawdownSeconds % 60
-    : ''
+  const defaultBrewDrawdown = getDrawdownFields(defaultBrew?.drawdownSeconds)
   const defaultBrewGrindSize = defaultBrew?.grindSize ?? ''
   const defaultWaterId = [editingBrew?.waterId, previousBrew?.waterId, data.waters[0]?.id]
     .find((id): id is string => Boolean(id && watersById.has(id))) ?? ''
@@ -940,6 +1052,10 @@ function JournalApp({
       setToast('One or more fields exceed their character limit.')
       return
     }
+    if (formHasBlankRequiredText(event.currentTarget)) {
+      setToast('Please fill in all required text fields.')
+      return
+    }
     if (editingRecord?.kind === 'coffee' && !editingBean) {
       setToast('This coffee bag is no longer available.')
       return
@@ -1033,6 +1149,10 @@ function JournalApp({
       setToast('One or more fields exceed their character limit.')
       return
     }
+    if (formHasBlankRequiredText(event.currentTarget)) {
+      setToast('Please fill in all required text fields.')
+      return
+    }
     if (editingRecord?.kind === 'water' && !editingWater) {
       setToast('This water entry is no longer available.')
       return
@@ -1056,6 +1176,10 @@ function JournalApp({
     const form = new FormData(event.currentTarget)
     if (formHasOverlongText(event.currentTarget)) {
       setToast('One or more fields exceed their character limit.')
+      return
+    }
+    if (formHasBlankRequiredText(event.currentTarget)) {
+      setToast('Please fill in all required text fields.')
       return
     }
     if (editingRecord?.kind === 'recipe' && !editingRecipe) {
@@ -1083,6 +1207,10 @@ function JournalApp({
     const form = new FormData(event.currentTarget)
     if (formHasOverlongText(event.currentTarget)) {
       setToast('One or more fields exceed their character limit.')
+      return
+    }
+    if (formHasBlankRequiredText(event.currentTarget)) {
+      setToast('Please fill in all required text fields.')
       return
     }
     if (editingRecord?.kind === 'profile' && !editingProfile) {
@@ -1116,6 +1244,10 @@ function JournalApp({
     const form = new FormData(event.currentTarget)
     if (formHasOverlongText(event.currentTarget)) {
       setToast('One or more fields exceed their character limit.')
+      return
+    }
+    if (formHasBlankRequiredText(event.currentTarget)) {
+      setToast('Please fill in all required text fields.')
       return
     }
     if (editingRecord?.kind === 'equipment' && !editingEquipment) {
@@ -1167,6 +1299,11 @@ function JournalApp({
       setToast('Mark this coffee bag active before logging another brew.')
       return
     }
+    const beansG = Number(form.get('beansG'))
+    if (!hasEnoughCoffeeForBrew(brewBean, editingBrew, beansG)) {
+      setToast('The coffee dose exceeds the amount available in this bag.')
+      return
+    }
     const profileId = String(form.get('profileId') ?? '')
     const profile = profilesById.get(profileId)
     if (!profile || (!isProfileUsable(profile, equipmentById) && editingBrew?.profileId !== profileId)) {
@@ -1188,7 +1325,7 @@ function JournalApp({
       waterId: String(form.get('waterId')),
       recipeId: String(form.get('recipeId')),
       profileId,
-      beansG: Number(form.get('beansG')),
+      beansG,
       waterG: Number(form.get('waterG')),
       temperatureC: temperatureInput ? getStoredBrewTemperature(Number(temperatureInput), data.temperatureUnit, defaultBrew) : 0,
       drawdownSeconds: drawdownMinutes || drawdownSeconds
@@ -1512,13 +1649,21 @@ function JournalApp({
           </div>
         </header>
 
-        {(syncWarning || saveError || refreshError) && (
+        {(syncWarning || saveError || refreshError || draftError) && (
           <div className="storage-warning" role="alert">
-            <span>{saveError || refreshError || syncWarning}</span>
-            {saveError && <button className="text-button" onClick={() => setRetrySave((attempt) => attempt + 1)} type="button">Retry save</button>}
+            <span>{saveError || draftError || refreshError || syncWarning}</span>
+            {saveError && draftError && <span>{draftError}</span>}
+            {saveError && !conflict && <button className="text-button" onClick={() => setRetrySave((attempt) => attempt + 1)} type="button">Retry save</button>}
+            {conflict && <button className="text-button" onClick={() => {
+              const message = draftError
+                ? 'Browser recovery is unavailable. Export your journal from Settings first, or your unsaved changes will be lost. Open the cloud copy anyway?'
+                : 'Open the cloud journal? Your unsaved recovery copy will remain in this browser.'
+              if (window.confirm(message)) onOpenCloud()
+            }} type="button">Open cloud copy</button>}
             {!saveError && refreshError && <button className="text-button" onClick={() => void refreshJournal()} type="button">Retry refresh</button>}
           </div>
         )}
+        {saving && !saveError && <div className="storage-warning" role="status">Saving your journal…</div>}
 
         {activeSection === 'coffee' && (
           <div className="page-content">
@@ -1811,7 +1956,7 @@ function JournalApp({
                   <p>Defaults from your previous brew. Adjust if needed.</p>
                 </div>
                 <input name="beanId" type="hidden" value={defaultBeanId ?? ''} />
-                <Field label="Brew date"><input defaultValue={editingBrew?.brewedAt ?? dateInputValue()} name="brewedAt" required type="date" /></Field>
+                <Field label="Brew date"><input defaultValue={editingBrew?.brewedAt ?? dateInputValue()} max="9999-12-31" name="brewedAt" required type="date" /></Field>
                 <Field label="Gear profile"><select defaultValue={defaultProfileId} name="profileId" required>{selectableBrewProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{isProfileUsable(profile, equipmentById) ? '' : ' (contains retired gear)'}</option>)}</select></Field>
                 <Field label="Recipe"><select defaultValue={defaultRecipeId} name="recipeId" required>{data.recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}</select></Field>
                 <Field label="Water"><select defaultValue={defaultWaterId} name="waterId" required>{data.waters.map((water) => <option key={water.id} value={water.id}>{water.name}</option>)}</select></Field>
@@ -1826,11 +1971,11 @@ function JournalApp({
                   <span className="field-label">Drawdown</span>
                   <div className="drawdown-fields">
                     <label className="drawdown-input">
-                      <input aria-label="Drawdown minutes" defaultValue={defaultBrewDrawdownMinutes} max={FIELD_LIMITS.drawdownMinutes} min="0" name="drawdownMinutes" step="1" type="number" />
+                      <input aria-label="Drawdown minutes" defaultValue={defaultBrewDrawdown.minutes} max={FIELD_LIMITS.drawdownMinutes} min="0" name="drawdownMinutes" step="1" type="number" />
                       <span aria-hidden="true">min</span>
                     </label>
                     <label className="drawdown-input">
-                      <input aria-label="Drawdown seconds" defaultValue={defaultBrewDrawdownSeconds} max="59" min="0" name="drawdownSeconds" step="1" type="number" />
+                      <input aria-label="Drawdown seconds" defaultValue={defaultBrewDrawdown.seconds} max="59" min="0" name="drawdownSeconds" step="1" type="number" />
                       <span aria-hidden="true">sec</span>
                     </label>
                   </div>
@@ -1897,7 +2042,7 @@ function JournalApp({
                 <Field label="Price" unit={data.currency}><input defaultValue={editingBean?.price ?? 25} max={FIELD_LIMITS.coffeeBagPrice} min="0" name="price" placeholder="25.00" required step="0.01" type="number" /></Field>
                 <Field label="Bag weight" unit="g"><input defaultValue={editingBean?.weightG ?? 250} max={FIELD_LIMITS.coffeeBagWeightG} min="1" name="weightG" placeholder="250" required type="number" /></Field>
               </div>
-              <Field label="Roast date"><input defaultValue={editingBean?.roastedAt ?? ''} name="roastedAt" required type="date" /></Field>
+              <Field label="Roast date"><input defaultValue={editingBean?.roastedAt ?? ''} max="9999-12-31" name="roastedAt" required type="date" /></Field>
               <Field label="Storage method"><input defaultValue={editingBean?.storage ?? data.beans[0]?.storage ?? ''} maxLength={FIELD_LIMITS.text} name="storage" placeholder="Airtight canister, freezer..." required /></Field>
               <Field label="Additional remarks" optional><textarea defaultValue={editingBean?.remarks ?? ''} maxLength={FIELD_LIMITS.longText} name="remarks" placeholder="Anything else to remember about this bag?" rows={2} /></Field>
               <FormActions onCancel={closeModal} submitLabel={editingBean ? 'Save changes' : 'Add to shelf'} />
@@ -1955,13 +2100,13 @@ function JournalApp({
                 <div className="settings-account-email"><span>Signed in as</span><strong>{user.email}</strong></div>
                 <button
                   className="button button-outline"
-                  disabled={deleteBusy}
+                  disabled={deleteBusy || signingOut}
                   onClick={() => {
                     void saveBeforeSignOut()
                   }}
                   type="button"
                 >
-                  Sign out
+                  {signingOut ? 'Saving and signing out…' : 'Sign out'}
                 </button>
                 {signOutError && <p className="form-error" role="alert">{signOutError}</p>}
               </section>
@@ -2084,7 +2229,7 @@ function BrewDetails({
           <DetailItem label="Water weight" value={`${brew.waterG} g`} />
           <DetailItem label="Ratio" value={`1 : ${brew.beansG ? (brew.waterG / brew.beansG).toFixed(1) : '—'}`} />
           <DetailItem label="Temperature" value={formatTemperature(brew.temperatureC, temperatureUnit)} />
-          <DetailItem label="Drawdown" value={brew.drawdownSeconds ? `${Math.floor(brew.drawdownSeconds / 60)}:${String(brew.drawdownSeconds % 60).padStart(2, '0')}` : ''} />
+          <DetailItem label="Drawdown" value={formatDrawdown(brew.drawdownSeconds)} />
           <DetailItem label="Grind setting" value={brew.grindSize === null ? '' : String(brew.grindSize)} />
         </div>
       </section>
@@ -2310,6 +2455,9 @@ function App() {
   const [status, setStatus] = useState<AppStatus>('loading')
   const [user, setUser] = useState<JournalUser | null>(null)
   const [journal, setJournal] = useState<AppData | null>(null)
+  const [journalVersion, setJournalVersion] = useState<number | null>(null)
+  const [recoveryDrafts, setRecoveryDrafts] = useState<JournalDraft[]>([])
+  const [recoveredDraft, setRecoveredDraft] = useState<JournalDraft | null>(null)
   const [localJournal, setLocalJournal] = useState<AppData | null>(null)
   const [email, setEmail] = useState('')
   const [loginCode, setLoginCode] = useState<string[]>(() => Array.from({ length: 6 }, () => ''))
@@ -2331,7 +2479,7 @@ function App() {
     return () => window.clearTimeout(timeout)
   }, [resendCooldownSeconds])
 
-  const loadJournalFor = useCallback(async (nextUser: JournalUser) => {
+  const loadJournalFor = useCallback(async (nextUser: JournalUser, ignoreDrafts = false) => {
     setStatus('loading')
     const response = await fetch('/api/journal')
     if (response.status === 401) {
@@ -2341,8 +2489,10 @@ function App() {
     }
     if (!response.ok) throw new Error(await responseError(response, 'Could not load your journal.'))
 
-    const result = await response.json() as { data: StoredAppData | null }
+    const result = await readCloudJournal(response)
     setUser(nextUser)
+    setJournalVersion(result.version)
+    setRecoveredDraft(null)
     let localJournalWarning = ''
     let hasImportableLocalJournal = false
     try {
@@ -2352,6 +2502,7 @@ function App() {
           localJournalWarning = 'A local journal copy associated with another account was not imported.'
         } else if (result.data) {
           if (localOwnerId === null) localStorage.setItem(LOCAL_OWNER_KEY, nextUser.id)
+          localJournalWarning = 'A local journal copy remains in this browser and was not imported. Back it up before clearing browser data.'
         } else {
           hasImportableLocalJournal = true
         }
@@ -2361,11 +2512,22 @@ function App() {
       localJournalWarning = 'This browser has an older local journal that could not be safely associated with an account.'
     }
 
+    let drafts: JournalDraft[] = []
+    if (!ignoreDrafts) {
+      try {
+        drafts = readDrafts(localStorage, nextUser.id)
+      } catch (storageError) {
+        console.error('Could not read journal recovery copies.', storageError)
+        localJournalWarning = 'This browser could not read its recovery copies. They have not been deleted.'
+      }
+    }
+
     if (result.data) {
       setJournal(normalizeJournalData(result.data))
       setLocalJournal(null)
       setImportWarning(localJournalWarning)
-      setStatus('ready')
+      setRecoveryDrafts(drafts)
+      setStatus(drafts.length ? 'recovering' : 'ready')
       return
     }
 
@@ -2382,7 +2544,8 @@ function App() {
     setJournal(initialData())
     setLocalJournal(null)
     setImportWarning(localJournalWarning)
-    setStatus('ready')
+    setRecoveryDrafts(drafts)
+    setStatus(drafts.length ? 'recovering' : 'ready')
   }, [])
 
   const checkSession = useCallback(async () => {
@@ -2534,10 +2697,11 @@ function App() {
     try {
       const response = await fetch('/api/journal', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'If-None-Match': '*' },
         body: JSON.stringify(nextJournal),
       })
       if (!response.ok) throw new Error(await responseError(response, 'Could not save your journal.'))
+      const version = await savedJournalVersion(response)
 
       try {
         localStorage.removeItem(STORAGE_KEY)
@@ -2552,6 +2716,7 @@ function App() {
         setImportWarning('Your journal was saved, but this browser could not clear its old local copy. Avoid sharing this browser profile.')
       }
       setJournal(nextJournal)
+      setJournalVersion(version)
       setLocalJournal(null)
       setStatus('ready')
     } catch (requestError) {
@@ -2566,6 +2731,7 @@ function App() {
     if (!response.ok) throw new Error(await responseError(response, 'Could not sign out.'))
     setUser(null)
     setJournal(null)
+    setRecoveredDraft(null)
     setLocalJournal(null)
     setImportWarning('')
     setStatus('signed-out')
@@ -2586,8 +2752,9 @@ function App() {
 
       const response = await fetch('/api/journal', { cache: 'no-store' })
       if (!response.ok) throw new Error(await responseError(response, 'Could not load your journal.'))
-      const result = await response.json() as { data: StoredAppData | null }
+      const result = await readCloudJournal(response)
       const nextJournal = result.data ? normalizeJournalData(result.data) : initialData()
+      let version = result.version
       if (!result.data) {
         const saveResponse = await fetch('/api/journal', {
           method: 'PUT',
@@ -2595,9 +2762,11 @@ function App() {
           body: JSON.stringify(nextJournal),
         })
         if (!saveResponse.ok) throw new Error(await responseError(saveResponse, 'Could not save your journal.'))
+        version = await savedJournalVersion(saveResponse)
       }
 
       setJournal(nextJournal)
+      setJournalVersion(version)
       setLocalJournal(null)
       setImportWarning('Your unreadable local journal was not imported and remains in this browser. Back it up before clearing browser data.')
       setStatus('ready')
@@ -2631,6 +2800,7 @@ function App() {
         localStorage.removeItem(STORAGE_KEY)
         localStorage.removeItem(LOCAL_OWNER_KEY)
       }
+      for (const draft of readDrafts(localStorage, userId)) localStorage.removeItem(draft.key)
     } catch (error) {
       console.error('Could not clear the local journal after account deletion.', error)
       notice = 'Your account was deleted, but this browser could not clear its saved local journal. Clear this site’s browser data to remove that copy.'
@@ -2702,6 +2872,38 @@ function App() {
         user={user}
         onImport={() => void finishFirstJournal(localJournal, user)}
         onStartFresh={() => void finishFirstJournal(initialData(), user)}
+        onOpenCloud={() => {
+          setError('')
+          void loadJournalFor(user).catch((requestError: unknown) => {
+            setError(requestError instanceof Error ? requestError.message : 'Could not load your journal.')
+            setStatus('error')
+          })
+        }}
+      />
+    )
+  }
+
+  if (status === 'recovering' && user && journal) {
+    return (
+      <RecoveryPage
+        drafts={recoveryDrafts}
+        onOpenCloud={() => { setRecoveredDraft(null); setStatus('ready') }}
+        onRecover={(draft) => {
+          setJournal(draft.data)
+          setJournalVersion(draft.version)
+          setRecoveredDraft(draft)
+          setStatus('ready')
+        }}
+        onDiscard={(draft) => {
+          if (!window.confirm('Delete this recovery copy from this browser? This cannot be undone.')) return
+          try {
+            localStorage.removeItem(draft.key)
+            setRecoveryDrafts((current) => current.filter((item) => item.key !== draft.key))
+          } catch (discardError) {
+            setError(discardError instanceof Error ? discardError.message : 'Could not delete the recovery copy.')
+          }
+        }}
+        error={error}
       />
     )
   }
@@ -2709,11 +2911,20 @@ function App() {
   if (status === 'ready' && user && journal) {
     return (
       <JournalApp
-        key={user.id}
+        key={`${user.id}:${journalVersion ?? 'new'}:${recoveredDraft?.key ?? 'cloud'}`}
         initialJournal={journal}
+        initialVersion={journalVersion}
+        recoveredDraft={recoveredDraft}
         user={user}
         onSignOut={signOut}
         onDeleteAccount={() => deleteAccount(user.id)}
+        onOpenCloud={() => {
+          setError('')
+          void loadJournalFor(user, true).catch((requestError: unknown) => {
+            setError(requestError instanceof Error ? requestError.message : 'Could not load your journal.')
+            setStatus('error')
+          })
+        }}
         syncWarning={importWarning}
       />
     )
@@ -2925,6 +3136,7 @@ function ImportPage({
   user,
   onImport,
   onStartFresh,
+  onOpenCloud,
 }: {
   busy: boolean
   error: string
@@ -2932,6 +3144,7 @@ function ImportPage({
   user: JournalUser
   onImport: () => void
   onStartFresh: () => void
+  onOpenCloud: () => void
 }) {
   return (
     <main className="auth-page">
@@ -2950,6 +3163,33 @@ function ImportPage({
         <button className="button button-light auth-submit" disabled={busy} onClick={onStartFresh} type="button">
           Start empty · clear local data
         </button>
+        {error && <button className="button button-light auth-submit" disabled={busy} onClick={onOpenCloud} type="button">Check cloud journal</button>}
+      </section>
+    </main>
+  )
+}
+
+function RecoveryPage({ drafts, error, onOpenCloud, onRecover, onDiscard }: {
+  drafts: JournalDraft[]
+  error: string
+  onOpenCloud: () => void
+  onRecover: (draft: JournalDraft) => void
+  onDiscard: (draft: JournalDraft) => void
+}) {
+  return (
+    <main className="auth-page">
+      <section className="auth-card import-card">
+        <h1>Recovery copies</h1>
+        <p className="auth-copy">These copies may contain unsaved changes from this browser. Opening the cloud journal keeps them here.</p>
+        {error && <p className="auth-message error" role="alert">{error}</p>}
+        {drafts.map((draft) => (
+          <div className="settings-section" key={draft.key}>
+            <p>{new Date(draft.savedAt).toLocaleString()} · {draft.data.beans.length} bags · {draft.data.brews.length} brews</p>
+            <button className="button button-dark auth-submit" onClick={() => onRecover(draft)} type="button">Open recovery copy</button>
+            <button className="button button-light auth-submit" onClick={() => onDiscard(draft)} type="button">Delete recovery copy</button>
+          </div>
+        ))}
+        <button className="button button-light auth-submit" onClick={onOpenCloud} type="button">Open cloud journal</button>
       </section>
     </main>
   )

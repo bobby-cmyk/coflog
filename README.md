@@ -42,6 +42,10 @@ On first sign-in, if this browser has a local journal and the cloud account does
 
 If the local journal cannot be read, Coflog offers retry, sign-out, or continuing without importing it. The unreadable browser copy is preserved; back it up before clearing browser data.
 
+Journal saves use version checks so an older browser cannot silently overwrite a newer cloud journal. If a conflict occurs, the unsaved copy remains in the browser; export it from settings before opening the cloud copy, then reconcile the changes manually. Local imports only create a journal if one does not already exist. After deploying this update, reload any older open Coflog tabs before saving.
+
+While changes are pending, Coflog keeps an account-specific recovery copy in browser storage and shows a saving indicator. On reopening, choose a recovery copy or open the cloud journal; recovery copies can be deleted individually. Copies are removed after a confirmed save, but may remain after a conflict or interrupted response. They are accessible to anyone using that browser profile; avoid shared devices and clear unneeded copies. If browser storage is unavailable or full, Coflog warns that recovery is unavailable, so keep the page open until saving completes.
+
 The current free tiers should cover a small personal journal: Cloudflare D1's Workers Free plan lists 5 million rows read per day, 100,000 rows written per day, and 5 GB of total storage; Resend Free lists 3,000 transactional emails per month with a 100-email daily limit. [Check current D1 limits](https://developers.cloudflare.com/d1/platform/pricing/) and [Resend pricing](https://resend.com/pricing), since quotas can change and requests stop working when free limits are reached.
 
 ## Journal features
@@ -59,5 +63,6 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 - Create profiles by selecting one brewer, kettle, grinder, and scale from saved gear.
 - Keep recipes independent from gear profiles, with descriptions and free-form brew instructions.
 - Log a brew from a coffee bag, defaulting to selections from the chronologically latest brew when available.
+- Brew doses cannot exceed the bag's remaining coffee; editing a brew also makes its original dose available.
 - Track dose, water, temperature, drawdown, grind setting, tasting notes, rating, and next steps.
 - Export the journal as a ZIP containing related CSV files.

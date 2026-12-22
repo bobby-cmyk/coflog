@@ -13,6 +13,16 @@ export function formatTemperature(value: number, unit: TemperatureUnit): string 
   return `${celsiusToDisplay(value, unit)} °${unit}`
 }
 
+export function getDrawdownFields(seconds: number | null | undefined): { minutes: number | ''; seconds: number | '' } {
+  return seconds == null
+    ? { minutes: '', seconds: '' }
+    : { minutes: Math.floor(seconds / 60), seconds: seconds % 60 }
+}
+
+export function formatDrawdown(seconds: number | null | undefined): string {
+  return seconds == null ? '' : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
 export function getStoredBrewTemperature(
   value: number,
   unit: TemperatureUnit,
@@ -55,7 +65,16 @@ export function getReactivatedBagWeight(
   brews: readonly Pick<Brew, 'beanId' | 'beansG'>[],
 ): number {
   if (bean.remainingG > 0) return bean.remainingG
-  return Math.max(0, bean.weightG - brews.reduce((total, brew) => brew.beanId === bean.id ? total + brew.beansG : total, 0))
+  return Math.max(0, Number((bean.weightG - brews.reduce((total, brew) => brew.beanId === bean.id ? total + brew.beansG : total, 0)).toFixed(8)))
+}
+
+export function hasEnoughCoffeeForBrew(
+  bean: Pick<CoffeeBean, 'id' | 'remainingG'>,
+  previousBrew: Pick<Brew, 'beanId' | 'beansG'> | undefined,
+  nextDose: number,
+): boolean {
+  const previousDose = previousBrew?.beanId === bean.id ? previousBrew.beansG : 0
+  return Number.isFinite(nextDose) && nextDose - previousDose <= bean.remainingG + 1e-9
 }
 
 export function reconcileBagAfterBrew(
@@ -68,7 +87,7 @@ export function reconcileBagAfterBrew(
   const previousDose = previousBrew?.beanId === bean.id ? previousBrew.beansG : 0
   const nextDose = nextBrew?.beanId === bean.id ? nextBrew.beansG : 0
   if (previousDose === nextDose) return bean
-  const remainingG = Math.max(0, Math.min(bean.weightG, bean.remainingG + previousDose - nextDose))
+  const remainingG = Math.max(0, Math.min(bean.weightG, Number((bean.remainingG + previousDose - nextDose).toFixed(8))))
   return remainingG === bean.remainingG ? bean : { ...bean, remainingG }
 }
 

@@ -50,6 +50,7 @@ describe('isAppData', () => {
   describe('create-only journal saves', () => {
     it('creates a missing journal without overwriting an existing one', async () => {
       let storedJournal: string | null = null
+      let version: number | null = null
       const db = {
         prepare(query: string) {
           let values: (string | number | null)[] = []
@@ -60,13 +61,19 @@ describe('isAppData', () => {
             },
             async first<T>(): Promise<T | null> {
               if (query.includes('FROM sessions')) return { id: 'user', email: 'test@example.com' } as T
-              if (query.includes('FROM journals')) return (storedJournal ? { data_json: storedJournal } : null) as T | null
+              if (query.includes('FROM journals')) return (storedJournal ? { data_json: storedJournal, updated_at: version } : null) as T | null
               throw new Error(`Unexpected query: ${query}`)
             },
             async run() {
-              if (!query.includes('INSERT INTO journals')) throw new Error(`Unexpected query: ${query}`)
-              if (query.includes('DO NOTHING') && storedJournal !== null) return { success: true, meta: { changes: 0 } }
-              storedJournal = String(values[1])
+              if (query.includes('INSERT INTO journals')) {
+                if (storedJournal !== null) return { success: true, meta: { changes: 0 } }
+                storedJournal = String(values[1])
+                version = Number(values[2])
+              } else if (query.includes('UPDATE journals')) {
+                if (storedJournal === null || values[3] !== version) return { success: true, meta: { changes: 0 } }
+                storedJournal = String(values[0])
+                version = Number(values[1])
+              } else throw new Error(`Unexpected query: ${query}`)
               return { success: true, meta: { changes: 1 } }
             },
           }
@@ -75,14 +82,14 @@ describe('isAppData', () => {
           throw new Error('Unexpected batch')
         },
       }
-      const save = (data: unknown, createOnly: boolean) => onRequest({
+      const save = (data: unknown, condition: Record<string, string>) => onRequest({
         request: new Request('https://coflog.example/api/journal', {
           method: 'PUT',
           headers: {
             'Content-Type': 'application/json',
             'Cookie': 'coflog_session=test',
             'Origin': 'https://coflog.example',
-            ...(createOnly ? { 'If-None-Match': '*' } : {}),
+            ...condition,
           },
           body: JSON.stringify(data),
         }),
@@ -91,11 +98,30 @@ describe('isAppData', () => {
       const original = { ...initialData(), waters: [{ id: 'water', name: 'Existing water' }] }
       const replacement = initialData()
 
-      expect((await save(original, true)).status).toBe(200)
-      expect((await save(replacement, true)).status).toBe(412)
+      const missing = await onRequest({
+        request: new Request('https://coflog.example/api/journal', { headers: { Cookie: 'coflog_session=test' } }),
+        env: { DB: db, APP_ORIGIN: 'https://coflog.example' },
+      })
+      expect(await missing.json()).toEqual({ data: null, version: null })
+      expect((await save(original, { 'If-Match': '1' })).status).toBe(412)
+      const created = await save(original, { 'If-None-Match': '*' })
+      expect(created.status).toBe(200)
+      const originalVersion = (await created.json() as { version: number }).version
+      expect((await save(replacement, { 'If-None-Match': '*' })).status).toBe(412)
       expect(JSON.parse(String(storedJournal))).toEqual(original)
-      expect((await save(replacement, false)).status).toBe(200)
+      expect((await save(replacement, {})).status).toBe(428)
+      expect((await save(replacement, { 'If-Match': 'not-a-version' })).status).toBe(428)
+      const updated = await save(replacement, { 'If-Match': String(originalVersion) })
+      expect(updated.status).toBe(200)
+      expect((await updated.json() as { version: number }).version).toBeGreaterThan(originalVersion)
       expect(JSON.parse(String(storedJournal))).toEqual(replacement)
+      expect((await save(original, { 'If-Match': String(originalVersion) })).status).toBe(412)
+      expect(JSON.parse(String(storedJournal))).toEqual(replacement)
+      const read = await onRequest({
+        request: new Request('https://coflog.example/api/journal', { headers: { Cookie: 'coflog_session=test' } }),
+        env: { DB: db, APP_ORIGIN: 'https://coflog.example' },
+      })
+      expect(await read.json()).toEqual({ data: replacement, version })
     })
   })
 

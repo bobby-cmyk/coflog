@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   canSelectMainTasteNote,
+  formatDrawdown,
   formatTemperature,
+  getDrawdownFields,
   getLatestBrew,
   getDefaultBeanId,
   getDefaultBrewTemperature,
@@ -10,6 +12,7 @@ import {
   getRemainingBagWeight,
   getStoredBrewTemperature,
   getUniqueCopyName,
+  hasEnoughCoffeeForBrew,
   hasValidMainTasteSelection,
   isProfileUsable,
   reconcileBagAfterBrew,
@@ -59,6 +62,18 @@ describe('brew temperatures', () => {
     expect(getStoredBrewTemperature(33, 'F', { temperatureC: 1 })).toBe(0.6)
     expect(getStoredBrewTemperature(34, 'F', undefined)).toBe(1.1)
     expect(getStoredBrewTemperature(0, 'C', { temperatureC: 1 })).toBe(0)
+  })
+})
+
+describe('brew drawdown', () => {
+  it('distinguishes a recorded zero from a missing time', () => {
+    expect(getDrawdownFields(0)).toEqual({ minutes: 0, seconds: 0 })
+    expect(formatDrawdown(0)).toBe('0:00')
+    expect(getDrawdownFields(null)).toEqual({ minutes: '', seconds: '' })
+    expect(formatDrawdown(null)).toBe('')
+    expect(formatDrawdown(undefined)).toBe('')
+    expect(getDrawdownFields(125)).toEqual({ minutes: 2, seconds: 5 })
+    expect(formatDrawdown(125)).toBe('2:05')
   })
 })
 
@@ -140,6 +155,17 @@ describe('reconcileBagAfterBrew', () => {
     expect(reconcileBagAfterBrew({ ...fullBag, finished: false }, oldBrew, oldBrew).remainingG).toBe(230)
   })
 
+  it('keeps decimal doses and restored balances free of floating-point artifacts', () => {
+    const activeBag = { ...finishedBag, finished: false, remainingG: 250 }
+    const first = reconcileBagAfterBrew(activeBag, undefined, { beanId: 'bag', beansG: 15.1 })
+    const second = reconcileBagAfterBrew(first, undefined, { beanId: 'bag', beansG: 15.2 })
+    expect(second.remainingG).toBe(219.7)
+    expect(reconcileBagAfterBrew(second, { beanId: 'bag', beansG: 15.2 }, undefined).remainingG).toBe(234.9)
+    expect(getReactivatedBagWeight({ ...activeBag, remainingG: 0 }, [
+      { beanId: 'bag', beansG: 15.1 }, { beanId: 'bag', beansG: 15.2 },
+    ])).toBe(219.7)
+  })
+
   it('keeps a finished zero-balance bag eligible for recalculation after a brew changes', () => {
     const emptyBag = { ...finishedBag, remainingG: 0 }
     const afterDelete = reconcileBagAfterBrew(emptyBag, oldBrew, undefined)
@@ -149,6 +175,32 @@ describe('reconcileBagAfterBrew', () => {
     expect(getReactivatedBagWeight(afterEdit, [editedBrew, { beanId: 'other', beansG: 30 }])).toBe(235)
     expect(getReactivatedBagWeight(finishedBag, [oldBrew])).toBe(80)
     expect(reconcileBagAfterBrew({ ...emptyBag, finished: false }, oldBrew, undefined).remainingG).toBe(20)
+  })
+})
+
+describe('hasEnoughCoffeeForBrew', () => {
+  const bag = { id: 'bag', remainingG: 15 }
+  const previous = { beanId: 'bag', beansG: 20 }
+
+  it('blocks new doses above the balance and allows the exact balance', () => {
+    expect(hasEnoughCoffeeForBrew(bag, undefined, 20)).toBe(false)
+    expect(hasEnoughCoffeeForBrew(bag, undefined, 15)).toBe(true)
+    expect(hasEnoughCoffeeForBrew({ ...bag, remainingG: 0 }, undefined, 0.1)).toBe(false)
+  })
+
+  it('only credits the previous dose when editing a brew from the same bag', () => {
+    expect(hasEnoughCoffeeForBrew(bag, previous, 35)).toBe(true)
+    expect(hasEnoughCoffeeForBrew(bag, previous, 35.1)).toBe(false)
+    expect(hasEnoughCoffeeForBrew(bag, { ...previous, beanId: 'other' }, 20)).toBe(false)
+    expect(hasEnoughCoffeeForBrew({ ...bag, remainingG: 0 }, previous, 20)).toBe(true)
+    expect(hasEnoughCoffeeForBrew({ ...bag, remainingG: 0 }, previous, 15)).toBe(true)
+  })
+
+  it('handles floating point balances without allowing an additional tenth of a gram', () => {
+    const fractionalBag = { ...bag, remainingG: 0.3 - 0.2 }
+    expect(hasEnoughCoffeeForBrew(fractionalBag, undefined, 0.1)).toBe(true)
+    expect(hasEnoughCoffeeForBrew(fractionalBag, undefined, 0.2)).toBe(false)
+    expect(hasEnoughCoffeeForBrew(bag, undefined, Number.NaN)).toBe(false)
   })
 })
 

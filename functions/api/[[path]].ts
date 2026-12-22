@@ -456,10 +456,10 @@ async function journalEndpoint(request: Request, env: Env): Promise<Response> {
   if (!user) return errorResponse('Sign in to access your journal.', 401)
 
   if (request.method === 'GET') {
-    const row = await env.DB.prepare('SELECT data_json FROM journals WHERE user_id = ?')
+    const row = await env.DB.prepare('SELECT data_json, updated_at FROM journals WHERE user_id = ?')
       .bind(user.id)
-      .first<{ data_json: string }>()
-    return jsonResponse({ data: row ? JSON.parse(row.data_json) as AppData : null })
+      .first<{ data_json: string; updated_at: number }>()
+    return jsonResponse({ data: row ? JSON.parse(row.data_json) as AppData : null, version: row?.updated_at ?? null })
   }
 
   if (request.method !== 'PUT') return errorResponse('Method not allowed.', 405)
@@ -469,23 +469,24 @@ async function journalEndpoint(request: Request, env: Env): Promise<Response> {
   if (body instanceof Response) return body
   if (!isAppData(body)) return errorResponse('Journal data has an invalid shape.', 400)
 
-  const now = Date.now()
   const createOnly = request.headers.get('If-None-Match') === '*'
-  const conflictAction = createOnly
-    ? 'DO NOTHING'
-    : 'DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at'
-  const result = await env.DB.prepare(
-    `INSERT INTO journals (user_id, data_json, updated_at) VALUES (?, ?, ?)
-     ON CONFLICT(user_id) ${conflictAction}`,
-  )
-    .bind(user.id, JSON.stringify(body), now)
-    .run()
-  if (createOnly) {
-    if (!result.success || result.meta?.changes === undefined) throw new Error('Could not confirm journal creation.')
-    if (result.meta.changes === 0) return errorResponse('A journal was created elsewhere. Retry to open it.', 412)
-    if (result.meta.changes !== 1) throw new Error('Unexpected journal creation result.')
+  const match = request.headers.get('If-Match')
+  if (!createOnly && (!match || !/^\d+$/.test(match) || !Number.isSafeInteger(Number(match)))) {
+    return errorResponse('Export any unsaved changes from Settings, then reload this page before saving.', 428)
   }
-  return jsonResponse({ savedAt: now })
+  const previousVersion = match ? Number(match) : 0
+  const version = Math.max(Date.now(), previousVersion + 1)
+  const result = createOnly
+    ? await env.DB.prepare(
+      'INSERT INTO journals (user_id, data_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO NOTHING',
+    ).bind(user.id, JSON.stringify(body), version).run()
+    : await env.DB.prepare(
+      'UPDATE journals SET data_json = ?, updated_at = ? WHERE user_id = ? AND updated_at = ?',
+    ).bind(JSON.stringify(body), version, user.id, previousVersion).run()
+  if (!result.success || result.meta?.changes === undefined) throw new Error('Could not confirm journal save.')
+  if (result.meta.changes === 0) return errorResponse('Your journal changed elsewhere. Your changes were not overwritten.', 412)
+  if (result.meta.changes !== 1) throw new Error('Unexpected journal save result.')
+  return jsonResponse({ savedAt: version, version })
 }
 
 async function deleteAccount(request: Request, env: Env): Promise<Response> {
