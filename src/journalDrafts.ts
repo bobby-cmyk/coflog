@@ -16,12 +16,22 @@ export function newDraftKey(userId: string): string {
   return `${draftPrefix(userId)}${crypto.randomUUID()}`
 }
 
-export function writeDraft(storage: Storage, draft: JournalDraft): void {
-  storage.setItem(draft.key, JSON.stringify({
+function serializeDraft(draft: JournalDraft): string {
+  return JSON.stringify({
     data: draft.data,
     version: draft.version,
     savedAt: draft.savedAt,
-  }))
+  })
+}
+
+export function writeDraft(storage: Storage, draft: JournalDraft, replacedDraft?: JournalDraft): void {
+  storage.setItem(draft.key, serializeDraft(draft))
+  if (
+    replacedDraft && replacedDraft.key !== draft.key &&
+    storage.getItem(replacedDraft.key) === serializeDraft(replacedDraft)
+  ) {
+    storage.removeItem(replacedDraft.key)
+  }
 }
 
 export function readDrafts(storage: Storage, userId: string): JournalDraft[] {

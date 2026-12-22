@@ -561,7 +561,8 @@ function JournalApp({
     dataRef.current = data
     if (data === savedDataRef.current) return
     try {
-      writeDraft(localStorage, { key: draftKey, data, version: versionRef.current, savedAt: Date.now() })
+      writeDraft(localStorage, { key: draftKey, data, version: versionRef.current, savedAt: Date.now() }, recoveredDraftRef.current ?? undefined)
+      recoveredDraftRef.current = null
       // oxlint-disable-next-line react/set-state-in-effect -- Synchronize the storage warning before the page can close.
       setDraftError('')
     } catch (error) {

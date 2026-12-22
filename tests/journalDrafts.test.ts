@@ -33,4 +33,37 @@ describe('journal recovery copies', () => {
     expect(() => readDrafts(storage, 'user')).toThrow('could not be read')
     expect(storage.getItem('coflog.pending.user.bad')).toBe('{"data":null}')
   })
+
+  it('replaces an unchanged recovery copy after saving its new copy', () => {
+    const storage = memoryStorage()
+    const original = { key: 'coflog.pending.user.old', data: initialData(), version: 5, savedAt: 1 }
+    const reopened = { ...original, key: 'coflog.pending.user.new', savedAt: 2 }
+    writeDraft(storage, original)
+
+    writeDraft(storage, reopened, original)
+
+    expect(readDrafts(storage, 'user')).toEqual([reopened])
+  })
+
+  it('preserves a recovery copy changed elsewhere while it was being opened', () => {
+    const storage = memoryStorage()
+    const original = { key: 'coflog.pending.user.old', data: initialData(), version: 5, savedAt: 1 }
+    const changed = { ...original, data: { ...original.data, waters: [{ id: 'w', name: 'Updated elsewhere' }] } }
+    const reopened = { ...original, key: 'coflog.pending.user.new', savedAt: 3 }
+    writeDraft(storage, changed)
+
+    writeDraft(storage, reopened, original)
+
+    expect(readDrafts(storage, 'user')).toEqual([reopened, changed])
+  })
+
+  it('keeps the original if writing its replacement fails', () => {
+    const storage = memoryStorage()
+    const original = { key: 'coflog.pending.user.old', data: initialData(), version: 5, savedAt: 1 }
+    writeDraft(storage, original)
+    const failingStorage = { ...storage, setItem: () => { throw new Error('Storage unavailable') } }
+
+    expect(() => writeDraft(failingStorage, { ...original, key: 'coflog.pending.user.new' }, original)).toThrow('Storage unavailable')
+    expect(readDrafts(storage, 'user')).toEqual([original])
+  })
 })
