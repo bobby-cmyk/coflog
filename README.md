@@ -2,6 +2,8 @@
 
 Coflog is a minimal, mobile-first journal for recording coffee bags, water, recipes, gear setups, and home brews.
 
+Production: [coflog.pages.dev](https://coflog.pages.dev)
+
 ## Local development
 
 Requirements: Node.js and npm.
@@ -44,12 +46,13 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 
 - Track gear, profile, recipe, water, and coffee-bag setup progress before brewing.
 - Manage water on its own tab, recorded by name or kind.
-- View the signed-in email and set temperature units and journal currency in settings; new journals default to Celsius and SGD.
+- View the signed-in email and set temperature units and journal currency in settings. New journals default to Celsius and SGD.
 - Permanently delete the account and all associated journal and sign-in data from settings.
 - Add coffee bags with generated, editable names; suggested origin, processing, varietal, and tasting-note options that still allow custom text; and derived cost per gram.
 - Mark coffee bags finished or active with a toggle; finished bags are dimmed and cannot be used for new brews.
 - Open a coffee bag to see its origin, process, varietals, storage, purchase details, and connected brew history.
 - Add gear with optional purchase prices and dates; gear profiles record the brewer, kettle, grinder, and scale used.
+- Retire or reactivate gear; retired items remain in existing profiles and brew history but cannot be added to new profiles or used in new brews.
 - Create profiles by selecting one brewer, kettle, grinder, and scale from saved gear.
 - Keep recipes independent from gear profiles, with descriptions and free-form brew instructions.
 - Log a brew from a coffee bag, defaulting to selections from the chronologically latest brew when available.
