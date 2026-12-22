@@ -26,6 +26,8 @@ import {
   getLatestBrew,
   getDefaultBeanId,
   hasValidMainTasteSelection,
+  isProfileUsable,
+  sortEquipmentByRetirement,
 } from './journalRules'
 import './App.css'
 
@@ -703,10 +705,12 @@ function JournalApp({
   const editingBrew = editingRecord?.kind === 'brew'
     ? data.brews.find((brew) => brew.id === editingRecord.id)
     : undefined
-  const missingEquipmentKinds = equipmentKinds.filter((kind) => !data.equipment.some((item) => item.type === kind))
+  const missingEquipmentKinds = equipmentKinds.filter((kind) => !data.equipment.some((item) => item.type === kind && !item.retired))
+  const usableProfiles = data.profiles.filter((profile) => isProfileUsable(profile, equipmentById))
+  const selectableBrewProfiles = data.profiles.filter((profile) => isProfileUsable(profile, equipmentById) || profile.id === editingBrew?.profileId)
   const setupSteps = [
     { id: 'equipment' as const, label: 'Gear', instruction: 'Add a brewer, kettle, grinder, and scale.', complete: missingEquipmentKinds.length === 0 },
-    { id: 'profile' as const, label: 'Gear profile', instruction: "Choose the gear you'll use for your brews.", complete: data.profiles.length > 0 },
+    { id: 'profile' as const, label: 'Gear profile', instruction: "Choose the gear you'll use for your brews.", complete: usableProfiles.length > 0 },
     { id: 'recipes' as const, label: 'Recipe', instruction: 'Save the method and steps you want to follow.', complete: data.recipes.length > 0 },
     { id: 'water' as const, label: 'Water', instruction: 'Add the water you brew with.', complete: data.waters.length > 0 },
     { id: 'bags' as const, label: 'Coffee beans', instruction: 'Add the beans you want to brew.', complete: data.beans.length > 0 },
@@ -736,8 +740,8 @@ function JournalApp({
     .find((id): id is string => Boolean(id && watersById.has(id))) ?? ''
   const defaultRecipeId = [editingBrew?.recipeId, previousBrew?.recipeId, data.recipes[0]?.id]
     .find((id): id is string => Boolean(id && recipesById.has(id))) ?? ''
-  const defaultProfileId = [editingBrew?.profileId, previousBrew?.profileId, data.profiles[0]?.id]
-    .find((id): id is string => Boolean(id && profilesById.has(id))) ?? ''
+  const defaultProfileId = [editingBrew?.profileId, previousBrew?.profileId, usableProfiles[0]?.id]
+    .find((id): id is string => Boolean(id && selectableBrewProfiles.some((profile) => profile.id === id))) ?? ''
   const brewableBeans = data.beans.filter((bean) => !bean.finished || bean.id === editingBrew?.beanId)
   const defaultBeanId = getDefaultBeanId({
     editingBeanId: editingBrew?.beanId,
@@ -873,7 +877,7 @@ function JournalApp({
     if (step === 'profile') {
       changeSection('equipment')
       if (missingEquipmentKinds[0]) openEquipmentModal(missingEquipmentKinds[0])
-      else if (!data.profiles.length) openModal('profile')
+      else if (!usableProfiles.length) openModal('profile')
       return
     }
 
@@ -916,6 +920,11 @@ function JournalApp({
       if (!data.waters.length) setActiveSection('water')
       else if (!data.recipes.length) setActiveSection('recipes')
       else setActiveSection('equipment')
+      return
+    }
+    if (!usableProfiles.length) {
+      setToast('Reactivate gear or create a profile with active gear before brewing.')
+      setActiveSection('equipment')
       return
     }
     setSelectedBeanId(linkedBeanId)
@@ -1084,8 +1093,8 @@ function JournalApp({
     }
     const equipmentIds = equipmentKinds.map((type) => String(form.get(type) ?? ''))
     const selectedEquipment = equipmentIds.map((id) => data.equipment.find((item) => item.id === id))
-    if (selectedEquipment.some((item, index) => !item || item.type !== equipmentKinds[index])) {
-      setToast('Choose one saved item for each kind of gear.')
+    if (selectedEquipment.some((item, index) => !item || item.type !== equipmentKinds[index] || (item.retired && !editingProfile?.equipmentIds.includes(item.id)))) {
+      setToast('Choose one active item for each kind of gear.')
       return
     }
     const items = selectedEquipment.filter((item): item is EquipmentItem => Boolean(item))
@@ -1121,6 +1130,7 @@ function JournalApp({
       id: editingEquipment?.id ?? uid(),
       type: selectedEquipmentKind,
       name: String(form.get('name')).trim(),
+      retired: editingEquipment?.retired,
       price: priceValue === '' ? undefined : Number(priceValue),
       purchasedAt,
       addedAt: editingEquipment?.addedAt,
@@ -1155,6 +1165,12 @@ function JournalApp({
       setToast('Mark this coffee bag active before logging another brew.')
       return
     }
+    const profileId = String(form.get('profileId') ?? '')
+    const profile = profilesById.get(profileId)
+    if (!profile || (!isProfileUsable(profile, equipmentById) && editingBrew?.profileId !== profileId)) {
+      setToast('Choose a gear profile with active gear before brewing.')
+      return
+    }
     if (!hasValidMainTasteSelection(brewNotes)) {
       setToast('Choose exactly two main tastes.')
       return
@@ -1169,7 +1185,7 @@ function JournalApp({
       beanId,
       waterId: String(form.get('waterId')),
       recipeId: String(form.get('recipeId')),
-      profileId: String(form.get('profileId')),
+      profileId,
       beansG: Number(form.get('beansG')),
       waterG: Number(form.get('waterG')),
       temperatureC: temperatureInput ? displayToCelsius(Number(temperatureInput), data.temperatureUnit) : 0,
@@ -1216,7 +1232,7 @@ function JournalApp({
         'coffee-bags.csv': { rows: data.beans, headers: ['id', 'name', 'roaster', 'country', 'region', 'process', 'elevationMin', 'elevationMax', 'varietals', 'notes', 'farm', 'remarks', 'price', 'weightG', 'remainingG', 'finished', 'storage', 'roastedAt', 'purchasedAt', 'color', 'addedAt'] },
         'water.csv': { rows: data.waters, headers: ['id', 'name', 'addedAt'] },
         'recipes.csv': { rows: data.recipes, headers: ['id', 'name', 'description', 'instructions', 'addedAt'] },
-        'gear.csv': { rows: data.equipment.map((item) => ({ ...item, type: equipmentItemLabel(item.type) })), headers: ['id', 'type', 'name', 'price', 'purchasedAt', 'addedAt'] },
+        'gear.csv': { rows: data.equipment.map((item) => ({ ...item, type: equipmentItemLabel(item.type), retired: Boolean(item.retired) })), headers: ['id', 'type', 'name', 'price', 'purchasedAt', 'addedAt', 'retired'] },
         'gear-profiles.csv': { rows: data.profiles.map(({ id, name, equipmentIds, addedAt }) => ({ id, name, gearIds: equipmentIds, addedAt })), headers: ['id', 'name', 'gearIds', 'addedAt'] },
         'brews.csv': { rows: data.brews, headers: ['id', 'brewedAt', 'beanId', 'waterId', 'recipeId', 'profileId', 'beansG', 'waterG', 'temperatureC', 'drawdownSeconds', 'grindSize', 'notes', 'comments', 'rating', 'nextSteps'] },
         'profile.csv': { rows: [{ currency: data.currency, temperatureUnit: data.temperatureUnit }], headers: ['currency', 'temperatureUnit'] },
@@ -1399,6 +1415,20 @@ function JournalApp({
     setToast('Gear item deleted')
   }
 
+  const toggleEquipmentRetired = (id: string) => {
+    const item = equipmentById.get(id)
+    if (!item) {
+      setToast('This gear item is no longer available.')
+      return
+    }
+    const retired = !item.retired
+    setData((current) => ({
+      ...current,
+      equipment: current.equipment.map((gear) => gear.id === id ? { ...gear, retired } : gear),
+    }))
+    setToast(retired ? 'Gear retired' : 'Gear marked active')
+  }
+
   const deleteProfile = (id: string) => {
     const profile = profilesById.get(id)
     if (!profile) {
@@ -1424,6 +1454,10 @@ function JournalApp({
     const profile = profilesById.get(id)
     if (!profile) {
       setToast('This gear profile is no longer available.')
+      return
+    }
+    if (!isProfileUsable(profile, equipmentById)) {
+      setToast('Reactivate or replace retired gear before duplicating this profile.')
       return
     }
     if (!window.confirm(`Duplicate the "${profile.name}" gear profile?`)) return
@@ -1648,18 +1682,18 @@ function JournalApp({
             <PageTitle title="Gear" />
             <section className="gear-inventory-grid">
               {equipmentKinds.map((kind) => {
-                const items = data.equipment.filter((item) => item.type === kind)
+                const items = sortEquipmentByRetirement(data.equipment.filter((item) => item.type === kind))
                 const Icon = equipmentIcons[kind]
                 return <div className="panel gear-kind-panel" key={kind}>
-                  <div className="gear-kind-heading"><div className="gear-kind-heading-copy"><span aria-hidden="true" className="gear-kind-icon"><Icon size={16} /></span><span><strong>{equipmentLabels[kind]}{!items.length && <RequirementMark label={equipmentLabels[kind]} />}</strong></span></div><button aria-label={`Add ${equipmentItemLabel(kind)}`} className="round-link" onClick={() => openEquipmentModal(kind)} type="button">+</button></div>
-                  {items.map((item) => <button aria-label={`View ${item.name} ${equipmentItemLabel(kind).toLowerCase()} details`} className="gear-item-row gear-item-button" key={item.id} onClick={() => openRecordDetails({ kind: 'equipment', id: item.id })} type="button"><span><strong>{item.name}</strong></span></button>)}
+                  <div className="gear-kind-heading"><div className="gear-kind-heading-copy"><span aria-hidden="true" className="gear-kind-icon"><Icon size={16} /></span><span><strong>{equipmentLabels[kind]}{missingEquipmentKinds.includes(kind) && <RequirementMark label={equipmentLabels[kind]} />}</strong></span></div><button aria-label={`Add ${equipmentItemLabel(kind)}`} className="round-link" onClick={() => openEquipmentModal(kind)} type="button">+</button></div>
+                  {items.map((item) => <button aria-label={`View ${item.name} ${equipmentItemLabel(kind).toLowerCase()} details${item.retired ? ', retired' : ''}`} className={`gear-item-row gear-item-button${item.retired ? ' gear-item-retired' : ''}`} key={item.id} onClick={() => openRecordDetails({ kind: 'equipment', id: item.id })} type="button"><span><strong>{item.name}</strong></span>{item.retired && <span>Retired</span>}</button>)}
                   {!items.length && <p className="gear-empty">None saved.</p>}
                 </div>
               })}
             </section>
             <section className="panel profile-section">
-              <div className="panel-heading"><h2>Gear profiles{!data.profiles.length && <RequirementMark label="Gear profile" />}</h2><button className="button button-outline" disabled={equipmentKinds.some((kind) => !data.equipment.some((item) => item.type === kind))} onClick={() => openModal('profile')} type="button">Create profile</button></div>
-              {data.profiles.map((profile) => <button aria-label={`View ${profile.name} gear profile details`} className="profile-card profile-card-button" key={profile.id} onClick={() => openRecordDetails({ kind: 'profile', id: profile.id })} type="button"><span className="profile-card-heading"><strong>{profile.name}</strong></span><span className="gear-tags">{profile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{equipmentItemLabel(item.type)}: {item.name}</span>)}</span>{profile.id === previousBrew?.profileId && <span className="profile-card-footer"><span className="default-pill last-used-pill">Last used</span></span>}</button>)}
+              <div className="panel-heading"><h2>Gear profiles{!usableProfiles.length && <RequirementMark label="Gear profile" />}</h2><button className="button button-outline" disabled={missingEquipmentKinds.length > 0} onClick={() => openModal('profile')} type="button">Create profile</button></div>
+              {data.profiles.map((profile) => <button aria-label={`View ${profile.name} gear profile details`} className="profile-card profile-card-button" key={profile.id} onClick={() => openRecordDetails({ kind: 'profile', id: profile.id })} type="button"><span className="profile-card-heading"><strong>{profile.name}</strong>{!isProfileUsable(profile, equipmentById) && <span>Contains retired gear</span>}</span><span className="gear-tags">{profile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{equipmentItemLabel(item.type)}: {item.name}{item.retired ? ' (Retired)' : ''}</span>)}</span>{profile.id === previousBrew?.profileId && <span className="profile-card-footer"><span className="default-pill last-used-pill">Last used</span></span>}</button>)}
               {!data.profiles.length && <EmptyState title="No profiles" text="Add one of each gear type to create a profile." />}
             </section>
           </div>
@@ -1740,6 +1774,7 @@ function JournalApp({
             <div className="record-fact-grid">
               <DetailItem label="Price" value={typeof viewedEquipment.price === 'number' ? formatCurrency(viewedEquipment.price, data.currency) : ''} />
               <DetailItem label="Purchased" value={viewedEquipment.purchasedAt ? formatDate(viewedEquipment.purchasedAt, { month: 'short', day: 'numeric', year: 'numeric' }) : ''} />
+              <DetailItem label="Status" value={viewedEquipment.retired ? 'Retired' : 'Active'} />
               <DetailItem label="In gear profiles" value={String(data.profiles.filter((profile) => profile.equipmentIds.includes(viewedEquipment.id)).length)} />
               <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => profilesById.get(brew.profileId)?.equipmentIds.includes(viewedEquipment.id)).length)} />
             </div>
@@ -1747,6 +1782,9 @@ function JournalApp({
               onDelete={() => deleteEquipmentItem(viewedEquipment.id)}
               onEdit={() => openEditModal({ kind: 'equipment', id: viewedEquipment.id })}
             />
+            <div className="bean-status-action">
+              <button className="button button-outline" onClick={() => toggleEquipmentRetired(viewedEquipment.id)} type="button">{viewedEquipment.retired ? 'Mark active' : 'Retire gear'}</button>
+            </div>
           </div>
         </ModalShell>
       )}
@@ -1764,7 +1802,7 @@ function JournalApp({
             </div>
             <section className="record-detail-section">
               <div className="eyebrow">GEAR IN THIS PROFILE</div>
-              <div className="gear-tags record-detail-gear">{viewedProfile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{equipmentItemLabel(item.type)}: {item.name}</span>)}</div>
+              <div className="gear-tags record-detail-gear">{viewedProfile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{equipmentItemLabel(item.type)}: {item.name}{item.retired ? ' (Retired)' : ''}</span>)}</div>
             </section>
             {!returnToBrewId && (
               <RecordDetailActions
@@ -1788,7 +1826,7 @@ function JournalApp({
                 </div>
                 <input name="beanId" type="hidden" value={defaultBeanId ?? ''} />
                 <Field label="Brew date"><input defaultValue={editingBrew?.brewedAt ?? dateInputValue()} name="brewedAt" required type="date" /></Field>
-                <Field label="Gear profile"><select defaultValue={defaultProfileId} name="profileId" required>{data.profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select></Field>
+                <Field label="Gear profile"><select defaultValue={defaultProfileId} name="profileId" required>{selectableBrewProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name}{isProfileUsable(profile, equipmentById) ? '' : ' (contains retired gear)'}</option>)}</select></Field>
                 <Field label="Recipe"><select defaultValue={defaultRecipeId} name="recipeId" required>{data.recipes.map((recipe) => <option key={recipe.id} value={recipe.id}>{recipe.name}</option>)}</select></Field>
                 <Field label="Water"><select defaultValue={defaultWaterId} name="waterId" required>{data.waters.map((water) => <option key={water.id} value={water.id}>{water.name}</option>)}</select></Field>
                 <Field label="Grind setting"><input defaultValue={defaultBrewGrindSize} max={FIELD_LIMITS.grindSize} min="0" name="grindSize" placeholder="e.g. 24" required step="any" type="number" /></Field>
@@ -1909,7 +1947,7 @@ function JournalApp({
           {modal === 'profile' && (
             <form className="form-grid" onSubmit={saveEquipmentProfile}>
               <Field label="Profile name"><input autoFocus defaultValue={editingProfile?.name ?? ''} maxLength={FIELD_LIMITS.text} name="name" placeholder="Everyday pour over" required /></Field>
-              {equipmentKinds.map((kind) => <Field key={kind} label={equipmentItemLabel(kind)}><select defaultValue={editingProfile?.equipmentIds.find((id) => data.equipment.some((item) => item.id === id && item.type === kind)) ?? ''} name={kind} required><option disabled value="">Choose your {equipmentItemLabel(kind).toLowerCase()}</option>{data.equipment.filter((item) => item.type === kind).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>)}
+              {equipmentKinds.map((kind) => <Field key={kind} label={equipmentItemLabel(kind)}><select defaultValue={editingProfile?.equipmentIds.find((id) => data.equipment.some((item) => item.id === id && item.type === kind)) ?? ''} name={kind} required><option disabled value="">Choose your {equipmentItemLabel(kind).toLowerCase()}</option>{data.equipment.filter((item) => item.type === kind && (!item.retired || editingProfile?.equipmentIds.includes(item.id))).map((item) => <option key={item.id} value={item.id}>{item.name}{item.retired ? ' (Retired)' : ''}</option>)}</select></Field>)}
               <p className="form-hint">A profile needs one saved brewer, kettle, grinder, and scale.</p>
               <FormActions onCancel={closeModal} submitLabel={editingProfile ? 'Save changes' : 'Save profile'} />
             </form>

@@ -4,7 +4,10 @@ import {
   getLatestBrew,
   getDefaultBeanId,
   hasValidMainTasteSelection,
+  isProfileUsable,
+  sortEquipmentByRetirement,
 } from '../src/journalRules'
+import type { EquipmentItem, EquipmentProfile } from '../src/model'
 
 const brew = (id: string, brewedAt: string) => ({
   id,
@@ -27,6 +30,34 @@ const brew = (id: string, brewedAt: string) => ({
 describe('getLatestBrew', () => {
   it('returns undefined when there are no brews', () => {
     expect(getLatestBrew([])).toBeUndefined()
+  })
+
+  describe('isProfileUsable', () => {
+    const grinder: EquipmentItem = { id: 'grinder', type: 'Grinder', name: 'Grinder' }
+    const brewer: EquipmentItem = { id: 'brewer', type: 'Brew method', name: 'Brewer' }
+    const profile: EquipmentProfile = { id: 'profile', name: 'Profile', equipmentIds: ['grinder', 'brewer'] }
+
+    it('allows active and legacy gear but blocks retired gear', () => {
+      expect(isProfileUsable(profile, new Map([[grinder.id, grinder], [brewer.id, brewer]]))).toBe(true)
+      expect(isProfileUsable(profile, new Map([[grinder.id, { ...grinder, retired: true }], [brewer.id, brewer]]))).toBe(false)
+      expect(isProfileUsable(profile, new Map([[grinder.id, { ...grinder, retired: false }], [brewer.id, brewer]]))).toBe(true)
+    })
+  })
+
+  describe('sortEquipmentByRetirement', () => {
+    it('places retired gear last while preserving the original order within each group', () => {
+      const gear: EquipmentItem[] = [
+        { id: 'retired-1', type: 'Grinder', name: 'Old', retired: true },
+        { id: 'active-1', type: 'Grinder', name: 'Active' },
+        { id: 'retired-2', type: 'Grinder', name: 'Retired', retired: true },
+        { id: 'active-2', type: 'Grinder', name: 'Another', retired: false },
+      ]
+      expect(sortEquipmentByRetirement(gear).map((item) => item.id))
+        .toEqual(['active-1', 'active-2', 'retired-1', 'retired-2'])
+      expect(gear[0].id).toBe('retired-1')
+      expect(sortEquipmentByRetirement([{ ...gear[0], retired: false }, gear[1]]).map((item) => item.id))
+        .toEqual(['retired-1', 'active-1'])
+    })
   })
 
   it('returns the newest brew regardless of input order', () => {

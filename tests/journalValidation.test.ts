@@ -72,4 +72,11 @@ describe('isAppData', () => {
       brews: [{ ...brewWithOptionalNotes, drawdownSeconds: null }],
     })).toBe(true)
   })
+
+  it('accepts legacy and retired gear, but rejects invalid retirement values', () => {
+    const gear = { id: 'grinder', type: 'Grinder', name: 'Grinder' }
+    expect(isAppData({ ...initialData(), equipment: [gear] })).toBe(true)
+    expect(isAppData({ ...initialData(), equipment: [{ ...gear, retired: true }] })).toBe(true)
+    expect(isAppData({ ...initialData(), equipment: [{ ...gear, retired: 'true' }] })).toBe(false)
+  })
 })

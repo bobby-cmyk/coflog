@@ -55,6 +55,7 @@ function isRecipe(value: unknown): value is Recipe {
 function isEquipmentItem(value: unknown): value is EquipmentItem {
   return isRecord(value) &&
     hasStringFields(value, ['id', 'type', 'name']) &&
+    (value.retired === undefined || typeof value.retired === 'boolean') &&
     isOptionalNumber(value.price) &&
     isOptionalString(value.purchasedAt) &&
     isOptionalString(value.addedAt)

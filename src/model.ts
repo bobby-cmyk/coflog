@@ -40,6 +40,7 @@ export type EquipmentItem = {
   id: string
   type: string
   name: string
+  retired?: boolean
   price?: number
   purchasedAt?: string
   addedAt?: string

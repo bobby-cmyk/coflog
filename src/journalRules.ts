@@ -1,4 +1,12 @@
-import type { Brew } from './model'
+import type { Brew, EquipmentItem, EquipmentProfile } from './model'
+
+export function isProfileUsable(profile: EquipmentProfile, equipmentById: ReadonlyMap<string, EquipmentItem>): boolean {
+  return profile.equipmentIds.every((id) => !equipmentById.get(id)?.retired)
+}
+
+export function sortEquipmentByRetirement(equipment: readonly EquipmentItem[]): EquipmentItem[] {
+  return [...equipment].sort((a, b) => Number(Boolean(a.retired)) - Number(Boolean(b.retired)))
+}
 
 export function getLatestBrew(brews: readonly Brew[]): Brew | undefined {
   return brews.reduce<Brew | undefined>(
