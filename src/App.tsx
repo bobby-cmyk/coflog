@@ -21,6 +21,7 @@ import {
   type WaterProduct,
 } from './model'
 import { coffeeOriginRegions, estimateCoffeeOriginElevation } from './coffeeOrigins'
+import { getCurrencyOptions } from './currencies'
 import {
   canSelectMainTasteNote,
   getLatestBrew,
@@ -1265,6 +1266,10 @@ function JournalApp({
     event.preventDefault()
     const formData = new FormData(event.currentTarget)
     const currency = String(formData.get('currency'))
+    if (!getCurrencyOptions(data.currency).some((option) => option.code === currency)) {
+      setToast('Choose a valid currency.')
+      return
+    }
     const temperatureUnitValue = String(formData.get('temperatureUnit'))
     if (temperatureUnitValue !== 'C' && temperatureUnitValue !== 'F') {
       setToast('Choose a temperature unit.')
@@ -1963,7 +1968,7 @@ function JournalApp({
                 <section aria-labelledby="settings-preferences-title" className="settings-section">
                   <h3 id="settings-preferences-title">Preferences</h3>
                   <Field label="Temperature"><select defaultValue={data.temperatureUnit} name="temperatureUnit"><option value="C">Celsius (°C)</option><option value="F">Fahrenheit (°F)</option></select></Field>
-                  <Field label="Currency"><select defaultValue={data.currency} name="currency">{['USD', 'CAD', 'EUR', 'GBP', 'AUD', 'NZD', 'SGD', 'JPY', 'HKD'].map((currency) => <option key={currency}>{currency}</option>)}</select></Field>
+                  <CurrencySelector currentCurrency={data.currency} />
                   <p className="form-hint">Changing currency won’t convert existing values.</p>
                 </section>
                 <FormActions onCancel={closeModal} submitLabel="Save preferences" />
@@ -2263,6 +2268,16 @@ function CountryRegionFields({
 
 function Field({ label, unit, hint, optional = false, children }: { label: string; unit?: string; hint?: string; optional?: boolean; children: ReactNode }) {
   return <label className={`field${optional ? ' field-optional' : ''}`}><span className="field-label">{label}{hint && <span className="field-hint">{hint}</span>}{unit && <span className="field-unit">{unit}</span>}</span>{children}</label>
+}
+
+function CurrencySelector({ currentCurrency }: { currentCurrency: string }) {
+  const options = useMemo(() => getCurrencyOptions(currentCurrency), [currentCurrency])
+
+  return (
+    <Field label="Currency"><select defaultValue={currentCurrency} name="currency">
+      {options.map(({ code, name }) => <option key={code} value={code}>{code} — {name}</option>)}
+    </select></Field>
+  )
 }
 
 function FormActions({ onCancel, submitLabel }: { onCancel: () => void; submitLabel: string }) {
