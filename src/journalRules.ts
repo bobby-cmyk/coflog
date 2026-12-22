@@ -50,14 +50,25 @@ export function getRemainingBagWeight(bean: Pick<CoffeeBean, 'remainingG'> | und
   return bean ? Math.max(0, Math.min(weightG, bean.remainingG)) : weightG
 }
 
+export function getReactivatedBagWeight(
+  bean: Pick<CoffeeBean, 'id' | 'remainingG' | 'weightG'>,
+  brews: readonly Pick<Brew, 'beanId' | 'beansG'>[],
+): number {
+  if (bean.remainingG > 0) return bean.remainingG
+  return Math.max(0, bean.weightG - brews.reduce((total, brew) => brew.beanId === bean.id ? total + brew.beansG : total, 0))
+}
+
 export function reconcileBagAfterBrew(
   bean: CoffeeBean,
   previousBrew: Pick<Brew, 'beanId' | 'beansG'> | undefined,
   nextBrew: Pick<Brew, 'beanId' | 'beansG'> | undefined,
 ): CoffeeBean {
-  let remainingG = bean.remainingG
-  if (previousBrew?.beanId === bean.id) remainingG = Math.min(bean.weightG, remainingG + previousBrew.beansG)
-  if (nextBrew?.beanId === bean.id) remainingG = Math.max(0, remainingG - nextBrew.beansG)
+  // A finished zero-balance bag may be legacy data; recalculate it when reactivated.
+  if (bean.finished && bean.remainingG === 0) return bean
+  const previousDose = previousBrew?.beanId === bean.id ? previousBrew.beansG : 0
+  const nextDose = nextBrew?.beanId === bean.id ? nextBrew.beansG : 0
+  if (previousDose === nextDose) return bean
+  const remainingG = Math.max(0, Math.min(bean.weightG, bean.remainingG + previousDose - nextDose))
   return remainingG === bean.remainingG ? bean : { ...bean, remainingG }
 }
 

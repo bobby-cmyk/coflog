@@ -29,6 +29,7 @@ import {
   getDefaultBeanId,
   getDefaultBrewTemperature,
   getGeneratedBeanName,
+  getReactivatedBagWeight,
   getRemainingBagWeight,
   getStoredBrewTemperature,
   getUniqueCopyName,
@@ -99,7 +100,7 @@ function KettleIcon({ size }: { size: number }) {
 }
 
 type JournalUser = { id: string; email: string }
-type AppStatus = 'loading' | 'signed-out' | 'error' | 'importing' | 'ready'
+type AppStatus = 'loading' | 'signed-out' | 'error' | 'local-error' | 'importing' | 'ready'
 
 const STORAGE_KEY = 'coflog.v1'
 const LOCAL_OWNER_KEY = 'coflog.v1.owner'
@@ -1018,9 +1019,7 @@ function JournalApp({
       beans: current.beans.map((currentBean) => {
         if (currentBean.id !== beanId) return currentBean
         if (finished) return { ...currentBean, finished: true }
-        const remainingG = currentBean.remainingG > 0
-          ? currentBean.remainingG
-          : Math.max(0, currentBean.weightG - current.brews.reduce((total, brew) => brew.beanId === beanId ? total + brew.beansG : total, 0))
+        const remainingG = getReactivatedBagWeight(currentBean, current.brews)
         return { ...currentBean, finished: false, remainingG }
       }),
     }))
@@ -2371,8 +2370,13 @@ function App() {
     }
 
     if (hasImportableLocalJournal) {
-      setLocalJournal(readData())
-      setStatus('importing')
+      try {
+        setLocalJournal(readData())
+        setStatus('importing')
+      } catch (readError) {
+        setError(readError instanceof Error ? readError.message : 'Could not read your local journal.')
+        setStatus('local-error')
+      }
       return
     }
     setJournal(initialData())
@@ -2567,6 +2571,55 @@ function App() {
     setStatus('signed-out')
   }
 
+  async function continueWithoutLocalJournal(journalUser: JournalUser) {
+    setBusy(true)
+    setError('')
+    try {
+      if (localStorage.getItem(STORAGE_KEY) === null) {
+        throw new Error('The local journal is no longer available. Try again.')
+      }
+      const ownerId = localStorage.getItem(LOCAL_OWNER_KEY)
+      if (ownerId && ownerId !== journalUser.id) {
+        throw new Error('The local journal belongs to another account. Try again.')
+      }
+      if (!ownerId) localStorage.setItem(LOCAL_OWNER_KEY, journalUser.id)
+
+      const response = await fetch('/api/journal', { cache: 'no-store' })
+      if (!response.ok) throw new Error(await responseError(response, 'Could not load your journal.'))
+      const result = await response.json() as { data: StoredAppData | null }
+      const nextJournal = result.data ? normalizeJournalData(result.data) : initialData()
+      if (!result.data) {
+        const saveResponse = await fetch('/api/journal', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'If-None-Match': '*' },
+          body: JSON.stringify(nextJournal),
+        })
+        if (!saveResponse.ok) throw new Error(await responseError(saveResponse, 'Could not save your journal.'))
+      }
+
+      setJournal(nextJournal)
+      setLocalJournal(null)
+      setImportWarning('Your unreadable local journal was not imported and remains in this browser. Back it up before clearing browser data.')
+      setStatus('ready')
+    } catch (continueError) {
+      setError(continueError instanceof Error ? continueError.message : 'Could not open your journal.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function signOutFromLocalError() {
+    setBusy(true)
+    setError('')
+    try {
+      await signOut()
+    } catch (signOutError) {
+      setError(signOutError instanceof Error ? signOutError.message : 'Could not sign out.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function deleteAccount(userId: string) {
     const response = await fetch('/api/account', { method: 'DELETE' })
     if (!response.ok) throw new Error(await responseError(response, 'Could not delete the account.'))
@@ -2599,6 +2652,18 @@ function App() {
 
   if (status === 'error') {
     return <AuthPage error={error} onRetry={() => { setError(''); setStatus('loading'); void checkSession() }} />
+  }
+
+  if (status === 'local-error' && user) {
+    return (
+      <LocalJournalErrorPage
+        busy={busy}
+        error={error}
+        onRetry={() => { setError(''); setStatus('loading'); void checkSession() }}
+        onContinue={() => void continueWithoutLocalJournal(user)}
+        onSignOut={() => void signOutFromLocalError()}
+      />
+    )
   }
 
   if (status === 'signed-out') {
@@ -2655,6 +2720,35 @@ function App() {
   }
 
   return <AuthPage error="Your journal could not be opened. Please try again." onRetry={() => { setError(''); setStatus('loading'); void checkSession() }} />
+}
+
+function LocalJournalErrorPage({
+  busy,
+  error,
+  onRetry,
+  onContinue,
+  onSignOut,
+}: {
+  busy: boolean
+  error: string
+  onRetry: () => void
+  onContinue: () => void
+  onSignOut: () => void
+}) {
+  return (
+    <main className="auth-page">
+      <section className="auth-card import-card">
+        <h1>Local journal unavailable</h1>
+        <p className="auth-copy">Your local copy could not be read. You can retry, or continue without importing it. Your local copy will remain in this browser.</p>
+        {error && <p className="auth-message error" role="alert">{error}</p>}
+        <button className="button button-dark auth-submit" disabled={busy} onClick={onRetry} type="button">Retry</button>
+        <button className="button button-light auth-submit" disabled={busy} onClick={onContinue} type="button">
+          {busy ? 'Please wait…' : 'Continue without local data'}
+        </button>
+        <button className="button button-light auth-submit" disabled={busy} onClick={onSignOut} type="button">Sign out</button>
+      </section>
+    </main>
+  )
 }
 
 function AuthPage({

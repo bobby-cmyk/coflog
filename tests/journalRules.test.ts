@@ -6,6 +6,7 @@ import {
   getDefaultBeanId,
   getDefaultBrewTemperature,
   getGeneratedBeanName,
+  getReactivatedBagWeight,
   getRemainingBagWeight,
   getStoredBrewTemperature,
   getUniqueCopyName,
@@ -129,6 +130,25 @@ describe('reconcileBagAfterBrew', () => {
     expect(reconcileBagAfterBrew({ ...finishedBag, remainingG: 240 }, oldBrew, undefined).remainingG).toBe(250)
     expect(reconcileBagAfterBrew({ ...finishedBag, finished: false }, undefined, { beanId: 'bag', beansG: 100 }).remainingG).toBe(0)
     expect(reconcileBagAfterBrew(finishedBag, undefined, { beanId: 'other', beansG: 30 })).toBe(finishedBag)
+  })
+
+  it('applies the net dose change before clamping, including when a bag weight was reduced', () => {
+    const fullBag = { ...finishedBag, weightG: 230, remainingG: 230 }
+    expect(reconcileBagAfterBrew(fullBag, oldBrew, oldBrew).remainingG).toBe(230)
+    expect(reconcileBagAfterBrew(fullBag, oldBrew, { beanId: 'bag', beansG: 25 }).remainingG).toBe(225)
+    expect(reconcileBagAfterBrew(fullBag, oldBrew, { beanId: 'bag', beansG: 15 }).remainingG).toBe(230)
+    expect(reconcileBagAfterBrew({ ...fullBag, finished: false }, oldBrew, oldBrew).remainingG).toBe(230)
+  })
+
+  it('keeps a finished zero-balance bag eligible for recalculation after a brew changes', () => {
+    const emptyBag = { ...finishedBag, remainingG: 0 }
+    const afterDelete = reconcileBagAfterBrew(emptyBag, oldBrew, undefined)
+    const editedBrew = { beanId: 'bag', beansG: 15 }
+    const afterEdit = reconcileBagAfterBrew(emptyBag, oldBrew, editedBrew)
+    expect(getReactivatedBagWeight(afterDelete, [])).toBe(250)
+    expect(getReactivatedBagWeight(afterEdit, [editedBrew, { beanId: 'other', beansG: 30 }])).toBe(235)
+    expect(getReactivatedBagWeight(finishedBag, [oldBrew])).toBe(80)
+    expect(reconcileBagAfterBrew({ ...emptyBag, finished: false }, oldBrew, undefined).remainingG).toBe(20)
   })
 })
 

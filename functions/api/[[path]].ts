@@ -470,12 +470,21 @@ async function journalEndpoint(request: Request, env: Env): Promise<Response> {
   if (!isAppData(body)) return errorResponse('Journal data has an invalid shape.', 400)
 
   const now = Date.now()
-  await env.DB.prepare(
+  const createOnly = request.headers.get('If-None-Match') === '*'
+  const conflictAction = createOnly
+    ? 'DO NOTHING'
+    : 'DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at'
+  const result = await env.DB.prepare(
     `INSERT INTO journals (user_id, data_json, updated_at) VALUES (?, ?, ?)
-     ON CONFLICT(user_id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`,
+     ON CONFLICT(user_id) ${conflictAction}`,
   )
     .bind(user.id, JSON.stringify(body), now)
     .run()
+  if (createOnly) {
+    if (!result.success || result.meta?.changes === undefined) throw new Error('Could not confirm journal creation.')
+    if (result.meta.changes === 0) return errorResponse('A journal was created elsewhere. Retry to open it.', 412)
+    if (result.meta.changes !== 1) throw new Error('Unexpected journal creation result.')
+  }
   return jsonResponse({ savedAt: now })
 }
 
