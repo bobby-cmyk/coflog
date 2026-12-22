@@ -685,6 +685,9 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   border-left: 3px solid #111;
   background-color: #fff !important;
 }
+.first-brew-hint { margin-bottom: 16px; padding: 14px; border: 1px solid #bbb; border-left: 3px solid #111; background: #fff; }
+.first-brew-hint h2 { margin: 0; font-size: 15px; }
+.first-brew-hint p { margin: 5px 0 0; color: #555; font-size: 13px; line-height: 1.5; }
 .setup-progress-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .setup-progress-heading h2 { margin: 0; font-size: 15px; }
 .setup-progress-heading p { margin: 3px 0 0; color: #555 !important; font-size: 11px; }

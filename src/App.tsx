@@ -1643,6 +1643,12 @@ function JournalApp({
                     ))}
                   </div>
                 </section>}
+                {completedSetupSteps === setupSteps.length && data.beans.length === 1 && data.brews.length === 0 && (
+                  <section aria-labelledby="first-brew-hint-title" className="first-brew-hint">
+                    <h2 id="first-brew-hint-title">Ready for your first brew?</h2>
+                    <p>Select your coffee bag below, then choose Log brew to record your first brew.{data.beans[0].finished && ' Mark the bag active first.'}</p>
+                  </section>
+                )}
                 <PageTitle incomplete={!data.beans.length} title="Coffee bags" action={<button className="button button-dark" onClick={() => openModal('coffee')} type="button">Add bag</button>} />
                 {data.beans.length ? <div className="coffee-grid">
                   {data.beans.map((bean) => <CoffeeCard bean={bean} key={bean.id} onOpen={() => openBeanDetails(bean.id)} brewCount={data.brews.filter((brew) => brew.beanId === bean.id).length} />)}
