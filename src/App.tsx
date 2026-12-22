@@ -1125,6 +1125,10 @@ function JournalApp({
       return
     }
     const purchasedAt = String(form.get('purchasedAt') ?? '') || undefined
+    if (purchasedAt && purchasedAt > dateInputValue()) {
+      setToast('Purchase date cannot be in the future.')
+      return
+    }
     const priceValue = String(form.get('price') ?? '').trim()
     const item: EquipmentItem = {
       id: editingEquipment?.id ?? uid(),
@@ -1938,7 +1942,7 @@ function JournalApp({
             <form className="form-grid" onSubmit={saveEquipmentItem}>
               <Field label={`${equipmentItemLabel(selectedEquipmentKind)} name`}><input autoFocus defaultValue={editingEquipment?.name ?? ''} maxLength={FIELD_LIMITS.text} name="name" placeholder={equipmentExamples[selectedEquipmentKind]} required /></Field>
               <Field label="Purchase price" optional unit={data.currency}><input defaultValue={editingEquipment?.price ?? ''} max={FIELD_LIMITS.equipmentPrice} min="0" name="price" placeholder="0.00" step="0.01" type="number" /></Field>
-              <Field label="Purchase date" optional><input defaultValue={editingEquipment?.purchasedAt ?? ''} name="purchasedAt" type="date" /></Field>
+              <Field label="Purchase date" optional><input defaultValue={editingEquipment?.purchasedAt ?? ''} max={dateInputValue()} name="purchasedAt" onFocus={(event) => { event.currentTarget.max = dateInputValue() }} type="date" /></Field>
               <p className="form-hint">Gear profiles are built from your saved items.</p>
               <FormActions onCancel={closeModal} submitLabel={editingEquipment ? 'Save changes' : `Add ${equipmentItemLabel(selectedEquipmentKind).toLowerCase()}`} />
             </form>
