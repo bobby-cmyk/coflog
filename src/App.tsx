@@ -24,11 +24,17 @@ import { coffeeOriginRegions, estimateCoffeeOriginElevation } from './coffeeOrig
 import { getCurrencyOptions } from './currencies'
 import {
   canSelectMainTasteNote,
+  formatTemperature,
   getLatestBrew,
   getDefaultBeanId,
+  getDefaultBrewTemperature,
   getGeneratedBeanName,
+  getRemainingBagWeight,
+  getStoredBrewTemperature,
+  getUniqueCopyName,
   hasValidMainTasteSelection,
   isProfileUsable,
+  reconcileBagAfterBrew,
   sortEquipmentByRetirement,
 } from './journalRules'
 import './App.css'
@@ -271,11 +277,15 @@ function normalizeJournalData(stored: StoredAppData): AppData {
 function readData(): AppData {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (!saved) return initialData()
-    return normalizeJournalData(JSON.parse(saved) as StoredAppData)
+    if (saved === null) throw new Error('Local journal is no longer available.')
+    const parsed: unknown = JSON.parse(saved)
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw new Error('Local journal is not an object.')
+    }
+    return normalizeJournalData(parsed as StoredAppData)
   } catch (error) {
     console.error('Could not read saved coffee journal data.', error)
-    return initialData()
+    throw new Error('Could not read your local journal. Your local data has not been deleted.')
   }
 }
 
@@ -311,19 +321,6 @@ function dateInputValue() {
 
 function equipmentItemLabel(type: string) {
   return type === 'Brew method' ? 'Brewer' : type
-}
-
-function celsiusToDisplay(value: number, unit: TemperatureUnit) {
-  const converted = unit === 'F' ? value * 9 / 5 + 32 : value
-  return unit === 'F' ? Math.round(converted) : Number(converted.toFixed(1))
-}
-
-function displayToCelsius(value: number, unit: TemperatureUnit) {
-  return Number((unit === 'F' ? (value - 32) * 5 / 9 : value).toFixed(1))
-}
-
-function formatTemperature(value: number, unit: TemperatureUnit) {
-  return `${celsiusToDisplay(value, unit)} °${unit}`
 }
 
 function recordAddedAt(existing?: { addedAt?: string }) {
@@ -728,9 +725,7 @@ function JournalApp({
   const defaultBrew = editingBrew ?? previousBrew
   const defaultBrewDose = defaultBrew && defaultBrew.beansG > 0 ? defaultBrew.beansG : 15
   const defaultBrewWater = defaultBrew && defaultBrew.waterG > 0 ? defaultBrew.waterG : 250
-  const defaultBrewTemperature = defaultBrew
-    ? defaultBrew.temperatureC ? celsiusToDisplay(defaultBrew.temperatureC, data.temperatureUnit) : ''
-    : celsiusToDisplay(93, data.temperatureUnit)
+  const defaultBrewTemperature = getDefaultBrewTemperature(defaultBrew, data.temperatureUnit)
   const defaultBrewDrawdownMinutes = defaultBrew?.drawdownSeconds
     ? Math.floor(defaultBrew.drawdownSeconds / 60)
     : ''
@@ -994,9 +989,7 @@ function JournalApp({
       remarks: String(form.get('remarks') ?? '').trim(),
       price: Number(form.get('price')),
       weightG,
-      remainingG: editingBean
-        ? editingBean.finished ? 0 : Math.max(0, Math.min(weightG, editingBean.remainingG))
-        : weightG,
+      remainingG: getRemainingBagWeight(editingBean, weightG),
       finished: Boolean(editingBean?.finished),
       storage: String(form.get('storage') ?? '').trim(),
       roastedAt: String(form.get('roastedAt') ?? '').trim(),
@@ -1108,7 +1101,7 @@ function JournalApp({
       id: editingProfile?.id ?? uid(),
       name: String(form.get('name')).trim(),
       equipmentIds: items.map((item) => item.id),
-      addedAt: editingProfile?.addedAt,
+      addedAt: recordAddedAt(editingProfile),
     }
     setData((current) => ({
       ...current,
@@ -1143,7 +1136,7 @@ function JournalApp({
       retired: editingEquipment?.retired,
       price: priceValue === '' ? undefined : Number(priceValue),
       purchasedAt,
-      addedAt: editingEquipment?.addedAt,
+      addedAt: recordAddedAt(editingEquipment),
     }
     setData((current) => ({
       ...current,
@@ -1198,7 +1191,7 @@ function JournalApp({
       profileId,
       beansG: Number(form.get('beansG')),
       waterG: Number(form.get('waterG')),
-      temperatureC: temperatureInput ? displayToCelsius(Number(temperatureInput), data.temperatureUnit) : 0,
+      temperatureC: temperatureInput ? getStoredBrewTemperature(Number(temperatureInput), data.temperatureUnit, defaultBrew) : 0,
       drawdownSeconds: drawdownMinutes || drawdownSeconds
         ? Number(drawdownMinutes || 0) * 60 + Number(drawdownSeconds || 0)
         : null,
@@ -1209,15 +1202,7 @@ function JournalApp({
       nextSteps: String(form.get('nextSteps') ?? '').trim(),
     }
     setData((current) => {
-      const beans = current.beans.map((bean) => {
-        if (bean.finished) return bean
-        let remainingG = bean.remainingG
-        if (editingBrew?.beanId === bean.id) {
-          remainingG = Math.min(bean.weightG, remainingG + editingBrew.beansG)
-        }
-        if (brew.beanId === bean.id) remainingG = Math.max(0, remainingG - brew.beansG)
-        return remainingG === bean.remainingG ? bean : { ...bean, remainingG }
-      })
+      const beans = current.beans.map((bean) => reconcileBagAfterBrew(bean, editingBrew, brew))
       const brews = editingBrew
         ? current.brews.map((currentBrew) => currentBrew.id === brew.id ? brew : currentBrew)
         : [brew, ...current.brews]
@@ -1299,9 +1284,7 @@ function JournalApp({
       const latestBrew = getLatestBrew(brews)
       return {
         ...current,
-        beans: current.beans.map((bean) => bean.id === brew.beanId && !bean.finished
-          ? { ...bean, remainingG: Math.min(bean.weightG, bean.remainingG + brew.beansG) }
-          : bean),
+        beans: current.beans.map((bean) => reconcileBagAfterBrew(bean, brew, undefined)),
         brews,
         lastUsedRecipeId: latestBrew?.recipeId ?? '',
         lastUsedProfileId: latestBrew?.profileId ?? '',
@@ -1343,18 +1326,10 @@ function JournalApp({
     }
     if (!window.confirm(`Duplicate "${bean.name}" as a new coffee bag? Roast and purchase dates will be cleared.`)) return
 
-    const baseName = `${bean.name} copy`
-    let name = baseName
-    let suffix = 2
-    while (data.beans.some((existingBean) => existingBean.name === name)) {
-      name = `${baseName} ${suffix}`
-      suffix += 1
-    }
-
     const duplicate: CoffeeBean = {
       ...bean,
       id: uid(),
-      name,
+      name: getUniqueCopyName(bean.name, data.beans.map((existingBean) => existingBean.name), FIELD_LIMITS.text),
       remainingG: bean.weightG,
       finished: false,
       roastedAt: '',
@@ -1476,18 +1451,10 @@ function JournalApp({
     }
     if (!window.confirm(`Duplicate the "${profile.name}" gear profile?`)) return
 
-    const baseName = `${profile.name} copy`
-    let name = baseName
-    let suffix = 2
-    while (data.profiles.some((existingProfile) => existingProfile.name === name)) {
-      name = `${baseName} ${suffix}`
-      suffix += 1
-    }
-
     const duplicate: EquipmentProfile = {
       ...profile,
       id: uid(),
-      name,
+      name: getUniqueCopyName(profile.name, data.profiles.map((existingProfile) => existingProfile.name), FIELD_LIMITS.text),
       addedAt: dateInputValue(),
     }
     setData((current) => ({ ...current, profiles: [duplicate, ...current.profiles] }))
@@ -2117,7 +2084,7 @@ function BrewDetails({
           <DetailItem label="Coffee dose" value={`${brew.beansG} g`} />
           <DetailItem label="Water weight" value={`${brew.waterG} g`} />
           <DetailItem label="Ratio" value={`1 : ${brew.beansG ? (brew.waterG / brew.beansG).toFixed(1) : '—'}`} />
-          <DetailItem label="Temperature" value={brew.temperatureC ? formatTemperature(brew.temperatureC, temperatureUnit) : ''} />
+          <DetailItem label="Temperature" value={formatTemperature(brew.temperatureC, temperatureUnit)} />
           <DetailItem label="Drawdown" value={brew.drawdownSeconds ? `${Math.floor(brew.drawdownSeconds / 60)}:${String(brew.drawdownSeconds % 60).padStart(2, '0')}` : ''} />
           <DetailItem label="Grind setting" value={brew.grindSize === null ? '' : String(brew.grindSize)} />
         </div>

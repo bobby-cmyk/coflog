@@ -1,4 +1,26 @@
-import type { Brew, CoffeeBean, EquipmentItem, EquipmentProfile } from './model'
+import type { Brew, CoffeeBean, EquipmentItem, EquipmentProfile, TemperatureUnit } from './model'
+
+function celsiusToDisplay(value: number, unit: TemperatureUnit): number {
+  const converted = unit === 'F' ? value * 9 / 5 + 32 : value
+  return unit === 'F' ? Math.round(converted) : Number(converted.toFixed(1))
+}
+
+export function getDefaultBrewTemperature(brew: Pick<Brew, 'temperatureC'> | undefined, unit: TemperatureUnit): number {
+  return celsiusToDisplay(brew?.temperatureC ?? 93, unit)
+}
+
+export function formatTemperature(value: number, unit: TemperatureUnit): string {
+  return `${celsiusToDisplay(value, unit)} °${unit}`
+}
+
+export function getStoredBrewTemperature(
+  value: number,
+  unit: TemperatureUnit,
+  sourceBrew: Pick<Brew, 'temperatureC'> | undefined,
+): number {
+  if (sourceBrew && value === getDefaultBrewTemperature(sourceBrew, unit)) return sourceBrew.temperatureC
+  return Number((unit === 'F' ? (value - 32) * 5 / 9 : value).toFixed(1))
+}
 
 export function getGeneratedBeanName(
   bean: Pick<CoffeeBean, 'country' | 'region' | 'farm' | 'process'>,
@@ -9,6 +31,34 @@ export function getGeneratedBeanName(
     .filter(Boolean)
     .join(' · ')
     .slice(0, maxLength)
+}
+
+export function getUniqueCopyName(original: string, existingNames: readonly string[], maxLength: number): string {
+  const names = new Set(existingNames)
+  let number = 1
+  let name: string
+  do {
+    const suffix = number === 1 ? ' copy' : ` copy ${number}`
+    const prefix = original.slice(0, maxLength - suffix.length).replace(/[\uD800-\uDBFF]$/, '')
+    name = `${prefix}${suffix}`
+    number += 1
+  } while (names.has(name))
+  return name
+}
+
+export function getRemainingBagWeight(bean: Pick<CoffeeBean, 'remainingG'> | undefined, weightG: number): number {
+  return bean ? Math.max(0, Math.min(weightG, bean.remainingG)) : weightG
+}
+
+export function reconcileBagAfterBrew(
+  bean: CoffeeBean,
+  previousBrew: Pick<Brew, 'beanId' | 'beansG'> | undefined,
+  nextBrew: Pick<Brew, 'beanId' | 'beansG'> | undefined,
+): CoffeeBean {
+  let remainingG = bean.remainingG
+  if (previousBrew?.beanId === bean.id) remainingG = Math.min(bean.weightG, remainingG + previousBrew.beansG)
+  if (nextBrew?.beanId === bean.id) remainingG = Math.max(0, remainingG - nextBrew.beansG)
+  return remainingG === bean.remainingG ? bean : { ...bean, remainingG }
 }
 
 export function isProfileUsable(profile: EquipmentProfile, equipmentById: ReadonlyMap<string, EquipmentItem>): boolean {

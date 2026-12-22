@@ -40,6 +40,8 @@ The Wrangler configuration binds the Pages Functions to D1. The API stores each 
 
 On first sign-in, if this browser has a local journal and the cloud account does not yet have one, Coflog asks whether to import it or start fresh. The browser copy is cleared only after the selected data is successfully saved to the cloud. If a cloud journal already exists, any unowned local copy is associated with that account; a copy marked for another account is preserved but not offered for import.
 
+If the local journal cannot be read, Coflog reports the error and leaves the browser copy untouched rather than importing an empty journal.
+
 The current free tiers should cover a small personal journal: Cloudflare D1's Workers Free plan lists 5 million rows read per day, 100,000 rows written per day, and 5 GB of total storage; Resend Free lists 3,000 transactional emails per month with a 100-email daily limit. [Check current D1 limits](https://developers.cloudflare.com/d1/platform/pricing/) and [Resend pricing](https://resend.com/pricing), since quotas can change and requests stop working when free limits are reached.
 
 ## Journal features

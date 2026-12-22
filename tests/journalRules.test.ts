@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import {
   canSelectMainTasteNote,
+  formatTemperature,
   getLatestBrew,
   getDefaultBeanId,
+  getDefaultBrewTemperature,
   getGeneratedBeanName,
+  getRemainingBagWeight,
+  getStoredBrewTemperature,
+  getUniqueCopyName,
   hasValidMainTasteSelection,
   isProfileUsable,
+  reconcileBagAfterBrew,
   sortEquipmentByRetirement,
 } from '../src/journalRules'
-import type { EquipmentItem, EquipmentProfile } from '../src/model'
+import type { CoffeeBean, EquipmentItem, EquipmentProfile } from '../src/model'
 
 const brew = (id: string, brewedAt: string) => ({
   id,
@@ -28,6 +34,33 @@ const brew = (id: string, brewedAt: string) => ({
   nextSteps: '',
 })
 
+describe('brew temperatures', () => {
+  it('preserves zero and one degree when prefilling and displaying brews', () => {
+    expect(getDefaultBrewTemperature({ temperatureC: 0 }, 'C')).toBe(0)
+    expect(getDefaultBrewTemperature({ temperatureC: 1 }, 'C')).toBe(1)
+    expect(formatTemperature(0, 'C')).toBe('0 °C')
+    expect(formatTemperature(1, 'C')).toBe('1 °C')
+  })
+
+  it('converts low temperatures to Fahrenheit and defaults only without a brew', () => {
+    expect(getDefaultBrewTemperature({ temperatureC: 0 }, 'F')).toBe(32)
+    expect(getDefaultBrewTemperature({ temperatureC: 1 }, 'F')).toBe(34)
+    expect(formatTemperature(0, 'F')).toBe('32 °F')
+    expect(formatTemperature(1, 'F')).toBe('34 °F')
+    expect(getDefaultBrewTemperature(undefined, 'C')).toBe(93)
+    expect(getDefaultBrewTemperature(undefined, 'F')).toBe(199)
+  })
+
+  it('preserves an unchanged temperature when Fahrenheit display rounds it', () => {
+    expect(getStoredBrewTemperature(34, 'F', { temperatureC: 1 })).toBe(1)
+    expect(getStoredBrewTemperature(199, 'F', { temperatureC: 93 })).toBe(93)
+    expect(getStoredBrewTemperature(32, 'F', { temperatureC: 0 })).toBe(0)
+    expect(getStoredBrewTemperature(33, 'F', { temperatureC: 1 })).toBe(0.6)
+    expect(getStoredBrewTemperature(34, 'F', undefined)).toBe(1.1)
+    expect(getStoredBrewTemperature(0, 'C', { temperatureC: 1 })).toBe(0)
+  })
+})
+
 describe('getGeneratedBeanName', () => {
   it('joins trimmed origin and processing fields while omitting empty fields', () => {
     expect(getGeneratedBeanName({
@@ -45,6 +78,57 @@ describe('getGeneratedBeanName', () => {
       farm: '',
       process: 'Natural',
     }, 8)).toBe('Colombia')
+  })
+})
+
+describe('getRemainingBagWeight', () => {
+  it('starts new bags full and preserves the remaining weight when editing finished bags', () => {
+    const finishedBag = { finished: true, remainingG: 80 }
+    expect(getRemainingBagWeight(undefined, 250)).toBe(250)
+    expect(getRemainingBagWeight(finishedBag, 250)).toBe(80)
+  })
+
+  it('clamps the remaining weight to the edited bag weight', () => {
+    expect(getRemainingBagWeight({ remainingG: 80 }, 50)).toBe(50)
+    expect(getRemainingBagWeight({ remainingG: 0 }, 250)).toBe(0)
+  })
+})
+
+describe('getUniqueCopyName', () => {
+  it('keeps duplicates unique within the field limit, including numbered copies', () => {
+    const original = 'A'.repeat(200)
+    const first = getUniqueCopyName(original, [original], 200)
+    const second = getUniqueCopyName(original, [original, first], 200)
+    expect(first).toBe(`${'A'.repeat(195)} copy`)
+    expect(second).toBe(`${'A'.repeat(193)} copy 2`)
+    expect(getUniqueCopyName('Coffee', ['Coffee copy', 'Coffee copy 2'], 200)).toBe('Coffee copy 3')
+  })
+
+  it('does not split a surrogate pair at the truncation boundary', () => {
+    expect(getUniqueCopyName('abc☕😀', [], 10)).toBe('abc☕ copy')
+  })
+})
+
+describe('reconcileBagAfterBrew', () => {
+  const finishedBag: CoffeeBean = {
+    id: 'bag', name: 'Coffee', roaster: '', country: '', region: '', process: '',
+    varietals: [], notes: [], farm: '', remarks: '', price: 0, weightG: 250,
+    remainingG: 80, finished: true, storage: '', color: '',
+  }
+  const oldBrew = { beanId: 'bag', beansG: 20 }
+
+  it('updates finished bags when a brew is edited or deleted without changing their status', () => {
+    expect(reconcileBagAfterBrew(finishedBag, oldBrew, { beanId: 'bag', beansG: 25 }))
+      .toMatchObject({ remainingG: 75, finished: true })
+    expect(reconcileBagAfterBrew(finishedBag, oldBrew, undefined))
+      .toMatchObject({ remainingG: 100, finished: true })
+  })
+
+  it('handles moved brews and clamps the balance to the bag weight', () => {
+    expect(reconcileBagAfterBrew(finishedBag, oldBrew, { beanId: 'other', beansG: 30 }).remainingG).toBe(100)
+    expect(reconcileBagAfterBrew({ ...finishedBag, remainingG: 240 }, oldBrew, undefined).remainingG).toBe(250)
+    expect(reconcileBagAfterBrew({ ...finishedBag, finished: false }, undefined, { beanId: 'bag', beansG: 100 }).remainingG).toBe(0)
+    expect(reconcileBagAfterBrew(finishedBag, undefined, { beanId: 'other', beansG: 30 })).toBe(finishedBag)
   })
 })
 
