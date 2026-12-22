@@ -26,6 +26,7 @@ import {
   canSelectMainTasteNote,
   getLatestBrew,
   getDefaultBeanId,
+  getGeneratedBeanName,
   hasValidMainTasteSelection,
   isProfileUsable,
   sortEquipmentByRetirement,
@@ -770,10 +771,12 @@ function JournalApp({
     const brewToEdit = edit?.kind === 'brew' ? data.brews.find((brew) => brew.id === edit.id) : undefined
     const brewDefaults = brewToEdit ?? previousBrew
     if (next === 'coffee') {
-      manualBeanName.current = false
       const editingCoffee = edit?.kind === 'coffee'
         ? data.beans.find((bean) => bean.id === edit.id)
         : undefined
+      manualBeanName.current = Boolean(
+        editingCoffee && editingCoffee.name !== getGeneratedBeanName(editingCoffee, FIELD_LIMITS.text),
+      )
       manualElevationTouched.current = Boolean(
         editingCoffee && (editingCoffee.elevationMin !== undefined || editingCoffee.elevationMax !== undefined),
       )
@@ -792,12 +795,14 @@ function JournalApp({
   const updateGeneratedBeanName = (form: HTMLFormElement) => {
     if (manualBeanName.current) return
     const formData = new FormData(form)
-    const generatedName = ['country', 'region', 'farm', 'process']
-      .map((field) => String(formData.get(field) ?? '').trim())
-      .filter(Boolean)
-      .join(' · ')
+    const generatedName = getGeneratedBeanName({
+      country: String(formData.get('country') ?? ''),
+      region: String(formData.get('region') ?? ''),
+      farm: String(formData.get('farm') ?? ''),
+      process: String(formData.get('process') ?? ''),
+    }, FIELD_LIMITS.text)
     const nameInput = form.elements.namedItem('name')
-    if (nameInput instanceof HTMLInputElement) nameInput.value = generatedName.slice(0, FIELD_LIMITS.text)
+    if (nameInput instanceof HTMLInputElement) nameInput.value = generatedName
   }
 
   const updateCoffeeOrigin = (form: HTMLFormElement) => {

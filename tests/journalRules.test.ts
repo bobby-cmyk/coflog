@@ -3,6 +3,7 @@ import {
   canSelectMainTasteNote,
   getLatestBrew,
   getDefaultBeanId,
+  getGeneratedBeanName,
   hasValidMainTasteSelection,
   isProfileUsable,
   sortEquipmentByRetirement,
@@ -25,6 +26,26 @@ const brew = (id: string, brewedAt: string) => ({
   comments: '',
   rating: 4,
   nextSteps: '',
+})
+
+describe('getGeneratedBeanName', () => {
+  it('joins trimmed origin and processing fields while omitting empty fields', () => {
+    expect(getGeneratedBeanName({
+      country: ' Ethiopia ',
+      region: ' Yirgacheffe ',
+      farm: ' ',
+      process: ' Washed ',
+    }, 200)).toBe('Ethiopia · Yirgacheffe · Washed')
+  })
+
+  it('truncates the name to the field limit', () => {
+    expect(getGeneratedBeanName({
+      country: 'Colombia',
+      region: '',
+      farm: '',
+      process: 'Natural',
+    }, 8)).toBe('Colombia')
+  })
 })
 
 describe('getLatestBrew', () => {

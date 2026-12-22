@@ -1,4 +1,15 @@
-import type { Brew, EquipmentItem, EquipmentProfile } from './model'
+import type { Brew, CoffeeBean, EquipmentItem, EquipmentProfile } from './model'
+
+export function getGeneratedBeanName(
+  bean: Pick<CoffeeBean, 'country' | 'region' | 'farm' | 'process'>,
+  maxLength: number,
+): string {
+  return [bean.country, bean.region, bean.farm, bean.process]
+    .map((value) => value.trim())
+    .filter(Boolean)
+    .join(' · ')
+    .slice(0, maxLength)
+}
 
 export function isProfileUsable(profile: EquipmentProfile, equipmentById: ReadonlyMap<string, EquipmentItem>): boolean {
   return profile.equipmentIds.every((id) => !equipmentById.get(id)?.retired)
