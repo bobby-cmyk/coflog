@@ -1161,6 +1161,7 @@ function JournalApp({
     const water: WaterProduct = {
       id: editingWater?.id ?? uid(),
       name: String(form.get('name')).trim(),
+      description: String(form.get('description') ?? '').trim(),
       addedAt: recordAddedAt(editingWater),
     }
     setData((current) => ({
@@ -1362,7 +1363,7 @@ function JournalApp({
       const zip = new JSZip()
       const datasets: Record<string, { rows: Record<string, unknown>[]; headers: string[] }> = {
         'coffee-bags.csv': { rows: data.beans, headers: ['id', 'name', 'roaster', 'country', 'region', 'process', 'elevationMin', 'elevationMax', 'varietals', 'notes', 'farm', 'remarks', 'price', 'weightG', 'remainingG', 'finished', 'storage', 'roastedAt', 'purchasedAt', 'color', 'addedAt'] },
-        'water.csv': { rows: data.waters, headers: ['id', 'name', 'addedAt'] },
+        'water.csv': { rows: data.waters, headers: ['id', 'name', 'addedAt', 'description'] },
         'recipes.csv': { rows: data.recipes, headers: ['id', 'name', 'description', 'instructions', 'addedAt'] },
         'gear.csv': { rows: data.equipment.map((item) => ({ ...item, type: equipmentItemLabel(item.type), retired: Boolean(item.retired) })), headers: ['id', 'type', 'name', 'price', 'purchasedAt', 'addedAt', 'retired'] },
         'gear-profiles.csv': { rows: data.profiles.map(({ id, name, equipmentIds, addedAt }) => ({ id, name, gearIds: equipmentIds, addedAt })), headers: ['id', 'name', 'gearIds', 'addedAt'] },
@@ -1867,6 +1868,7 @@ function JournalApp({
             <div className="record-fact-grid">
               <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => brew.waterId === viewedWater.id).length)} />
             </div>
+            {viewedWater.description && <section className="record-detail-section"><div className="eyebrow">DESCRIPTION</div><p className="record-detail-text">{viewedWater.description}</p></section>}
             <RecordDetailActions
               onDelete={() => deleteWater(viewedWater.id)}
               onEdit={() => openEditModal({ kind: 'water', id: viewedWater.id })}
@@ -1888,7 +1890,7 @@ function JournalApp({
             {viewedRecipe.description && <section className="record-detail-section"><div className="eyebrow">ABOUT THIS RECIPE</div><p>{viewedRecipe.description}</p></section>}
             <section className="record-detail-section">
               <div className="eyebrow">BREW INSTRUCTIONS</div>
-              <p className="recipe-instructions-text">{viewedRecipe.instructions || 'No brew instructions added yet.'}</p>
+              <p className="record-detail-text">{viewedRecipe.instructions || 'No brew instructions added yet.'}</p>
             </section>
             {!returnToBrewId && (
               <RecordDetailActions
@@ -2053,6 +2055,7 @@ function JournalApp({
           {modal === 'water' && (
             <form className="form-grid" onSubmit={saveWater}>
               <Field label="Water name / kind"><input autoFocus defaultValue={editingWater?.name ?? ''} maxLength={FIELD_LIMITS.text} name="name" placeholder="e.g. Filtered tap water" required /></Field>
+              <Field label="Description" optional><textarea defaultValue={editingWater?.description ?? ''} maxLength={FIELD_LIMITS.longText} name="description" placeholder="A short note about this water..." rows={2} /></Field>
               <FormActions onCancel={closeModal} submitLabel={editingWater ? 'Save changes' : 'Add water'} />
             </form>
           )}

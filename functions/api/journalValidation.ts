@@ -43,6 +43,7 @@ function isCoffeeBean(value: unknown): value is CoffeeBean {
 function isWaterProduct(value: unknown): value is WaterProduct {
   return isRecord(value) &&
     hasStringFields(value, ['id', 'name']) &&
+    isOptionalString(value.description) &&
     isOptionalString(value.addedAt)
 }
 

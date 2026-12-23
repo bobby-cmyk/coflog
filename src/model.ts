@@ -25,6 +25,7 @@ export type CoffeeBean = {
 export type WaterProduct = {
   id: string
   name: string
+  description?: string
   addedAt?: string
 }
 

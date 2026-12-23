@@ -95,7 +95,7 @@ describe('isAppData', () => {
         }),
         env: { DB: db, APP_ORIGIN: 'https://coflog.example' },
       })
-      const original = { ...initialData(), waters: [{ id: 'water', name: 'Existing water' }] }
+      const original = { ...initialData(), waters: [{ id: 'water', name: 'Existing water', description: 'Low mineral content' }] }
       const replacement = initialData()
 
       const missing = await onRequest({
@@ -143,6 +143,13 @@ describe('isAppData', () => {
 
   it('accepts brews with blank optional comments and next steps', () => {
     expect(isAppData({ ...initialData(), brews: [brewWithOptionalNotes] })).toBe(true)
+  })
+
+  it('accepts water with or without a description, and rejects invalid descriptions', () => {
+    const water = { id: 'water', name: 'Filtered water' }
+    expect(isAppData({ ...initialData(), waters: [water] })).toBe(true)
+    expect(isAppData({ ...initialData(), waters: [{ ...water, description: 'Filtered\nLow mineral content' }] })).toBe(true)
+    expect(isAppData({ ...initialData(), waters: [{ ...water, description: 123 }] })).toBe(false)
   })
 
   it('accepts brews without a drawdown time', () => {

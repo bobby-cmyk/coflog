@@ -52,7 +52,7 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 
 - Track gear, profile, recipe, water, and coffee-bag setup progress before brewing.
 - Show first-brew guidance after setup when there is one coffee bag and no brews.
-- Manage water on its own tab, recorded by name or kind.
+- Manage water on its own tab, recorded by name or kind with an optional description.
 - View the signed-in email and set temperature units and journal currency in settings. New journals default to Celsius and SGD.
 - Permanently delete the account and all associated journal and sign-in data from settings.
 - Add coffee bags with generated, editable names; suggested origin, processing, varietal, and tasting-note options that still allow custom text; and derived cost per gram.

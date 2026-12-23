@@ -264,7 +264,7 @@ h1, h2, h3, p { margin-top: 0; }
 .record-detail-section { padding-top: 13px; border-top: 1px solid #eceee7; }
 .record-detail-section > p { margin: 9px 0 0; color: #737c6e; font-size: 10px; line-height: 1.6; }
 .record-detail-section .eyebrow { color: #9aa095; font-size: 7px; font-weight: 700; letter-spacing: 1px; }
-.recipe-instructions-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.record-detail-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .record-detail-gear { margin: 10px 0 0; }
 .record-detail-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: 1px solid #eceee7; }
 .button-danger { border: 1px solid #ead8d3; color: #965145; background: #fff; }
