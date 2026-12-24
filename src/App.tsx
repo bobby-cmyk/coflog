@@ -41,6 +41,7 @@ import {
   hasEnoughCoffeeForBrew,
   isProfileUsable,
   reconcileBagAfterBrew,
+  sortBeansByFinished,
   sortEquipmentByRetirement,
   toggleTastingNote,
   trimTags,
@@ -810,6 +811,7 @@ function JournalApp({
   }, [modal, viewBrewId, viewRecord])
 
   const beansById = useMemo(() => new Map(data.beans.map((bean) => [bean.id, bean])), [data.beans])
+  const sortedBeans = useMemo(() => sortBeansByFinished(data.beans), [data.beans])
   const watersById = useMemo(() => new Map(data.waters.map((water) => [water.id, water])), [data.waters])
   const recipesById = useMemo(() => new Map(data.recipes.map((recipe) => [recipe.id, recipe])), [data.recipes])
   const profilesById = useMemo(() => new Map(data.profiles.map((profile) => [profile.id, profile])), [data.profiles])
@@ -1751,7 +1753,7 @@ function JournalApp({
                 )}
                 <PageTitle incomplete={!data.beans.length} title="Coffee bags" action={<button className="button button-dark" onClick={() => openModal('coffee')} type="button">Add bag</button>} />
                 {data.beans.length ? <div className="coffee-grid">
-                  {data.beans.map((bean) => <CoffeeCard bean={bean} key={bean.id} onOpen={() => openBeanDetails(bean.id)} brewCount={data.brews.filter((brew) => brew.beanId === bean.id).length} />)}
+                  {sortedBeans.map((bean) => <CoffeeCard bean={bean} key={bean.id} onOpen={() => openBeanDetails(bean.id)} brewCount={data.brews.filter((brew) => brew.beanId === bean.id).length} />)}
                 </div> : <div className="panel empty-panel bag-empty-panel"><EmptyState title="No coffee bags" text="Add a bag to start." /><button className="button button-dark" onClick={() => openModal('coffee')} type="button">Add bag</button></div>}
               </>
             )}

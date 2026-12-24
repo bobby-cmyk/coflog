@@ -18,6 +18,7 @@ import {
   isProfileUsable,
   normalizeTags,
   reconcileBagAfterBrew,
+  sortBeansByFinished,
   sortEquipmentByRetirement,
   toggleTastingNote,
   trimTags,
@@ -156,6 +157,29 @@ describe('getRemainingBagWeight', () => {
 
   it('avoids floating-point artifacts when editing a bag with a fractional balance', () => {
     expect(getRemainingBagWeight({ weightG: 10, remainingG: 0.3 - 0.2 }, 11)).toBe(1.1)
+  })
+})
+
+describe('sortBeansByFinished', () => {
+  it('places active bags first without changing the order within either group or the input', () => {
+    const beans = [
+      { id: 'finished-1', finished: true },
+      { id: 'active-1', finished: false },
+      { id: 'finished-2', finished: true },
+      { id: 'active-2', finished: false },
+    ]
+    expect(sortBeansByFinished(beans).map((bean) => bean.id))
+      .toEqual(['active-1', 'active-2', 'finished-1', 'finished-2'])
+    expect(beans.map((bean) => bean.id)).toEqual(['finished-1', 'active-1', 'finished-2', 'active-2'])
+    expect(sortBeansByFinished([])).toEqual([])
+  })
+
+  it('moves a bag between groups when its finished status changes', () => {
+    const beans = [{ id: 'first', finished: false }, { id: 'second', finished: false }]
+    const finished = [{ ...beans[0], finished: true }, beans[1]]
+    expect(sortBeansByFinished(finished).map((bean) => bean.id)).toEqual(['second', 'first'])
+    expect(sortBeansByFinished([{ ...finished[0], finished: false }, finished[1]]).map((bean) => bean.id))
+      .toEqual(['first', 'second'])
   })
 })
 

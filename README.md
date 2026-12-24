@@ -57,7 +57,7 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 - Permanently delete the account and all associated journal and sign-in data from settings.
 - Add coffee bags with generated, editable names; suggested origin, processing, varietal, and tasting-note options that still allow custom text; and derived cost per gram.
 - Text fields trim leading and trailing whitespace when saved; individual varietals and tasting notes are trimmed as well and cannot be added twice.
-- Mark coffee bags finished or active with a toggle; finished bags are dimmed and cannot be used for new brews.
+- Mark coffee bags finished or active with a toggle; finished bags move below active bags, are dimmed, and cannot be used for new brews.
 - Editing a bag's weight adjusts its remaining coffee by the same amount; it never falls below zero.
 - See varietals on coffee bag cards, and open a bag for its origin, process, storage, purchase details, and connected brew history.
 - Add gear with optional purchase prices and dates; gear profiles record the brewer, kettle, grinder, and scale used.

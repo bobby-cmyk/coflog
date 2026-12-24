@@ -140,6 +140,10 @@ export function isProfileUsable(profile: EquipmentProfile, equipmentById: Readon
   return profile.equipmentIds.every((id) => !equipmentById.get(id)?.retired)
 }
 
+export function sortBeansByFinished<T extends Pick<CoffeeBean, 'finished'>>(beans: readonly T[]): T[] {
+  return [...beans].sort((a, b) => Number(a.finished) - Number(b.finished))
+}
+
 export function sortEquipmentByRetirement(equipment: readonly EquipmentItem[]): EquipmentItem[] {
   return [...equipment].sort((a, b) => Number(Boolean(a.retired)) - Number(Boolean(b.retired)))
 }
