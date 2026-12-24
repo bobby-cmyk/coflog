@@ -65,5 +65,5 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 - Keep recipes independent from gear profiles, with descriptions and free-form brew instructions.
 - Log a brew from a coffee bag, defaulting to selections from the chronologically latest brew when available.
 - Brew doses cannot exceed the bag's remaining coffee; editing a brew also makes its original dose available.
-- Track dose, water, temperature, drawdown, grind setting, tasting notes, rating, and next steps.
+- Track dose, water, temperature, drawdown, grind setting, tasting notes, rating, and next steps. Tasting notes and rating are optional and can be added later.
 - Export the journal as a ZIP containing related CSV files.

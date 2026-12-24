@@ -145,6 +145,12 @@ describe('isAppData', () => {
     expect(isAppData({ ...initialData(), brews: [brewWithOptionalNotes] })).toBe(true)
   })
 
+  it('accepts unrated brews and any number of main tasting notes', () => {
+    for (const notes of [[], ['Main Tastes: Sweet'], ['Main Tastes: Sweet', 'Main Tastes: Bitter', 'Main Tastes: Umami']]) {
+      expect(isAppData({ ...initialData(), brews: [{ ...brewWithOptionalNotes, rating: 0, notes }] })).toBe(true)
+    }
+  })
+
   it('accepts water with or without a description, and rejects invalid descriptions', () => {
     const water = { id: 'water', name: 'Filtered water' }
     expect(isAppData({ ...initialData(), waters: [water] })).toBe(true)

@@ -123,17 +123,6 @@ export function getDefaultBeanId({
     .find((id): id is string => Boolean(id && brewableBeanIds.includes(id)))
 }
 
-export function isMainTasteNote(note: string) {
-  return note.startsWith('Main Tastes: ') || note.startsWith('Main Tastes (2): ')
-}
-
-export function canSelectMainTasteNote(selected: readonly string[], note: string) {
-  return !isMainTasteNote(note) ||
-    selected.includes(note) ||
-    selected.filter(isMainTasteNote).length < 2
-}
-
-export function hasValidMainTasteSelection(notes: readonly string[]) {
-  const count = notes.filter(isMainTasteNote).length
-  return count === 0 || count === 2
+export function toggleTastingNote(selected: readonly string[], note: string): string[] {
+  return selected.includes(note) ? selected.filter((item) => item !== note) : [...selected, note]
 }

@@ -298,7 +298,9 @@ h1, h2, h3, p { margin-top: 0; }
 .tag-input-chip button { display: grid; width: 16px; height: 16px; place-items: center; padding: 0; border: 0; color: #768170; background: transparent; font-size: 13px; line-height: 1; }
 .rating-field { min-width: 0; margin: 0; padding: 0; border: 0; }
 .rating-field legend { margin-bottom: 6px; }
+.rating-field .field-hint { margin-left: 2px; }
 .rating-stars { display: flex; min-height: 36px; align-items: center; gap: 4px; }
+.rating-stars .text-button { margin-left: 5px; }
 .rating-star { position: relative; display: grid; min-width: 30px; min-height: 30px; place-items: center; color: #b98542; cursor: pointer; }
 .rating-star input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .rating-star:focus-within { outline: 2px solid #aab9a3; outline-offset: 1px; border-radius: 4px; }
@@ -320,7 +322,6 @@ h1, h2, h3, p { margin-top: 0; }
 .wheel-group:not(.wheel-group-main-tastes) { padding: 8px; border: 1px solid color-mix(in srgb, var(--note-color) 28%, #e9ebe5); border-radius: 6px; background: color-mix(in srgb, var(--note-color) 4%, white); }
 .wheel-group-main-tastes { grid-column: 1 / -1; padding-bottom: 9px; border-bottom: 1px solid #e9ebe5; }
 .wheel-category { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; color: #697264; font-size: 8px; font-weight: 600; }
-.wheel-category-hint { margin-left: auto; color: #a2a69d; font-size: 8px; font-weight: 400; }
 .wheel-dot { width: 7px; height: 7px; border-radius: 50%; }
 .wheel-notes { display: flex; flex-wrap: wrap; gap: 4px; }
 .note-chip { display: inline-flex; align-items: center; gap: 3px; min-height: 23px; padding: 3px 6px; border: 1px solid color-mix(in srgb, var(--note-color) 45%, white); border-radius: 5px; color: #81877d; background: color-mix(in srgb, var(--note-color) 8%, white); font-size: 8px; }
@@ -1080,7 +1081,6 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   .field input[type="date"] { -webkit-appearance: none; appearance: none; }
   .note-chip { min-height: 32px; padding: 5px 8px; font-size: 11px; }
   .wheel-category { font-size: 11px; }
-  .wheel-category-hint { font-size: 10px; }
   .tag-input-chip { font-size: 12px; }
   .rating-star { min-width: 40px; min-height: 40px; }
   .rating-stars { min-height: 44px; }

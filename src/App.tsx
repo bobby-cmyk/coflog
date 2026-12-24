@@ -24,7 +24,6 @@ import { coffeeOriginRegions, estimateCoffeeOriginElevation } from './coffeeOrig
 import { getCurrencyOptions } from './currencies'
 import { newDraftKey, readDrafts, writeDraft, type JournalDraft } from './journalDrafts'
 import {
-  canSelectMainTasteNote,
   formatDrawdown,
   formatTemperature,
   getDrawdownFields,
@@ -37,10 +36,10 @@ import {
   getStoredBrewTemperature,
   getUniqueCopyName,
   hasEnoughCoffeeForBrew,
-  hasValidMainTasteSelection,
   isProfileUsable,
   reconcileBagAfterBrew,
   sortEquipmentByRetirement,
+  toggleTastingNote,
 } from './journalRules'
 import './App.css'
 
@@ -434,11 +433,7 @@ function TastingWheel({
   onChange: (notes: string[]) => void
 }) {
   const toggle = (note: string) => {
-    if (selected.includes(note)) {
-      onChange(selected.filter((item) => item !== note))
-    } else if (canSelectMainTasteNote(selected, note)) {
-      onChange([...selected, note])
-    }
+    onChange(toggleTastingNote(selected, note))
   }
 
   return (
@@ -465,7 +460,6 @@ function TastingWheel({
               <>
                 <span className="wheel-dot" style={{ backgroundColor: group.color }} />
                 {group.name}
-                {group.name === 'Main Tastes' && <span className="wheel-category-hint">Choose exactly two</span>}
               </>
             )}
           </div>
@@ -476,7 +470,6 @@ function TastingWheel({
                 <button
                   aria-pressed={selected.includes(value)}
                   className={`note-chip${selected.includes(value) ? ' selected' : ''}`}
-                  disabled={!canSelectMainTasteNote(selected, value)}
                   key={note}
                   onClick={() => toggle(value)}
                   style={{ '--note-color': group.color } as React.CSSProperties}
@@ -1312,10 +1305,6 @@ function JournalApp({
       setToast('Choose a gear profile with active gear before brewing.')
       return
     }
-    if (!hasValidMainTasteSelection(brewNotes)) {
-      setToast('Choose exactly two main tastes.')
-      return
-    }
     const grindSetting = String(form.get('grindSize') ?? '').trim()
     const temperatureInput = String(form.get('temperatureC') ?? '').trim()
     const drawdownMinutes = String(form.get('drawdownMinutes') ?? '').trim()
@@ -1994,8 +1983,8 @@ function JournalApp({
                   <TastingWheel onChange={setBrewNotes} selected={brewNotes} />
                 </div>
                 <Field label="Notes" optional><textarea defaultValue={editingBrew?.comments ?? ''} maxLength={FIELD_LIMITS.longText} name="comments" placeholder="What stood out in this cup?" rows={4} /></Field>
-                <fieldset className="rating-field">
-                  <legend className="field-label">Rating</legend>
+                <fieldset className="rating-field field-optional">
+                  <legend className="field-label">Rating <span className="field-hint">Optional</span></legend>
                   <div className="rating-stars">
                     {[1, 2, 3, 4, 5].map((rating) => (
                       <label className={`rating-star${rating <= brewRating ? ' is-selected' : ''}`} key={rating}>
@@ -2004,13 +1993,13 @@ function JournalApp({
                           checked={brewRating === rating}
                           name="rating"
                           onChange={() => setBrewRating(rating)}
-                          required
                           type="radio"
                           value={rating}
                         />
                         <Star aria-hidden="true" fill={rating <= brewRating ? 'currentColor' : 'none'} size={21} />
                       </label>
                     ))}
+                    {brewRating > 0 && <button className="text-button" onClick={() => setBrewRating(0)} type="button">Clear rating</button>}
                   </div>
                 </fieldset>
                 <Field label="Next time, I’ll..." optional><input defaultValue={editingBrew?.nextSteps ?? ''} maxLength={FIELD_LIMITS.longText} name="nextSteps" placeholder="Try a finer grind..." /></Field>

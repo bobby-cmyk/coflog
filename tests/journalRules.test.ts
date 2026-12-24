@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  canSelectMainTasteNote,
   formatDrawdown,
   formatTemperature,
   getDrawdownFields,
@@ -13,10 +12,10 @@ import {
   getStoredBrewTemperature,
   getUniqueCopyName,
   hasEnoughCoffeeForBrew,
-  hasValidMainTasteSelection,
   isProfileUsable,
   reconcileBagAfterBrew,
   sortEquipmentByRetirement,
+  toggleTastingNote,
 } from '../src/journalRules'
 import type { CoffeeBean, EquipmentItem, EquipmentProfile } from '../src/model'
 
@@ -302,25 +301,22 @@ describe('getDefaultBeanId', () => {
   })
 })
 
-describe('Main Tastes selection', () => {
-  it('allows leaving descriptors blank or recording other descriptors alone', () => {
-    expect(hasValidMainTasteSelection([])).toBe(true)
-    expect(hasValidMainTasteSelection(['Floral'])).toBe(true)
+describe('tasting note selection', () => {
+  it('allows any number of Main Tastes alongside other descriptors', () => {
+    const selected = toggleTastingNote([], 'Main Tastes: Sweet')
+    expect(selected).toEqual(['Main Tastes: Sweet'])
+    const withOther = toggleTastingNote(selected, 'Floral')
+    expect(withOther).toEqual(['Main Tastes: Sweet', 'Floral'])
+    const withTwo = toggleTastingNote(withOther, 'Main Tastes: Bitter')
+    expect(toggleTastingNote(withTwo, 'Main Tastes: Umami')).toEqual([
+      'Main Tastes: Sweet', 'Floral', 'Main Tastes: Bitter', 'Main Tastes: Umami',
+    ])
+    expect(selected).toEqual(['Main Tastes: Sweet'])
   })
 
-  it('requires exactly two Main Tastes when any are selected', () => {
-    expect(hasValidMainTasteSelection(['Main Tastes: Sweet'])).toBe(false)
-    expect(hasValidMainTasteSelection(['Main Tastes: Sweet', 'Main Tastes: Bitter'])).toBe(true)
-    expect(hasValidMainTasteSelection([
-      'Main Tastes: Sweet',
-      'Main Tastes: Bitter',
-      'Main Tastes: Umami',
-    ])).toBe(false)
-  })
-
-  it('prevents selecting a third Main Taste while allowing selected tastes to be removed', () => {
-    const selected = ['Main Tastes: Sweet', 'Main Tastes: Bitter']
-    expect(canSelectMainTasteNote(selected, 'Main Tastes: Umami')).toBe(false)
-    expect(canSelectMainTasteNote(selected, 'Main Tastes: Sweet')).toBe(true)
+  it('removes selected notes without removing other selections', () => {
+    const selected = ['Main Tastes: Sweet', 'Main Tastes: Bitter', 'Floral']
+    expect(toggleTastingNote(selected, 'Main Tastes: Sweet')).toEqual(['Main Tastes: Bitter', 'Floral'])
+    expect(toggleTastingNote(['Floral'], 'Floral')).toEqual([])
   })
 })
