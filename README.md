@@ -56,6 +56,7 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 - View the signed-in email and set temperature units and journal currency in settings. New journals default to Celsius and SGD.
 - Permanently delete the account and all associated journal and sign-in data from settings.
 - Add coffee bags with generated, editable names; suggested origin, processing, varietal, and tasting-note options that still allow custom text; and derived cost per gram.
+- Price and bag weight are optional. Bags without a weight can still be brewed; adding a weight later accounts for their recorded brews and warns if it is less than the amount already brewed.
 - Text fields trim leading and trailing whitespace when saved; individual varietals and tasting notes are trimmed as well and cannot be added twice.
 - Mark coffee bags finished or active with a toggle; finished bags move below active bags, are dimmed, and cannot be used for new brews.
 - Editing a bag's weight adjusts its remaining coffee by the same amount; it never falls below zero.

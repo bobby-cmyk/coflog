@@ -333,6 +333,7 @@ h1, h2, h3, p { margin-top: 0; }
 .note-chip:hover { border-color: var(--note-color); }
 .note-chip.selected { border-color: var(--note-color); color: #454d42; background: color-mix(in srgb, var(--note-color) 35%, white); }
 .form-hint { margin: -2px 0 0; color: #999e94; font-size: 9px; line-height: 1.5; }
+.bag-weight-warning { color: #805b14; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid #eceee7; }
 .settings-layout { display: grid; gap: 16px; }
 .settings-preferences { gap: 13px; }

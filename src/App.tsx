@@ -26,6 +26,7 @@ import { newDraftKey, readDrafts, writeDraft, type JournalDraft } from './journa
 import {
   formatDrawdown,
   formatTemperature,
+  getBagWeightWarning,
   getDrawdownFields,
   getFormTags,
   getFormText,
@@ -531,6 +532,7 @@ function JournalApp({
   const [toast, setToast] = useState('')
   const [brewDose, setBrewDose] = useState(15)
   const [brewWater, setBrewWater] = useState(250)
+  const [bagWeightInput, setBagWeightInput] = useState('')
   const [saveError, setSaveError] = useState('')
   const [refreshError, setRefreshError] = useState('')
   const [retrySave, setRetrySave] = useState(0)
@@ -817,6 +819,7 @@ function JournalApp({
   const profilesById = useMemo(() => new Map(data.profiles.map((profile) => [profile.id, profile])), [data.profiles])
   const equipmentById = useMemo(() => new Map(data.equipment.map((item) => [item.id, item])), [data.equipment])
   const editingBean = editingRecord?.kind === 'coffee' ? beansById.get(editingRecord.id) : undefined
+  const bagWeightWarning = editingBean ? getBagWeightWarning(editingBean.id, bagWeightInput ? Number(bagWeightInput) : undefined, data.brews) : undefined
   const editingWater = editingRecord?.kind === 'water' ? watersById.get(editingRecord.id) : undefined
   const editingRecipe = editingRecord?.kind === 'recipe' ? recipesById.get(editingRecord.id) : undefined
   const editingEquipment = editingRecord?.kind === 'equipment' ? equipmentById.get(editingRecord.id) : undefined
@@ -884,6 +887,7 @@ function JournalApp({
       const editingCoffee = edit?.kind === 'coffee'
         ? data.beans.find((bean) => bean.id === edit.id)
         : undefined
+      setBagWeightInput(editingCoffee?.weightG?.toString() ?? '')
       manualBeanName.current = Boolean(
         editingCoffee && editingCoffee.name !== getGeneratedBeanName(editingCoffee, FIELD_LIMITS.text),
       )
@@ -1062,7 +1066,16 @@ function JournalApp({
       setToast('This coffee bag is no longer available.')
       return
     }
-    const weightG = Number(form.get('weightG'))
+    const weightValue = getFormText(form, 'weightG')
+    const priceValue = getFormText(form, 'price')
+    const weightG = weightValue ? Number(weightValue) : undefined
+    if (editingBean && editingBean.weightG !== weightG) {
+      const brewed = getBagWeightWarning(editingBean.id, weightG, data.brews)
+      if (brewed !== undefined && !window.confirm(`You’ve already brewed ${brewed} g from this bag. This weight is lower, so remaining coffee will show 0 g. Save anyway?`)) {
+        event.currentTarget.querySelector<HTMLInputElement>('[name="weightG"]')?.focus()
+        return
+      }
+    }
     const elevationMinValue = getFormText(form, 'elevationMin')
     const elevationMaxValue = getFormText(form, 'elevationMax')
     const elevationMin = elevationMinValue ? Number(elevationMinValue) : undefined
@@ -1098,9 +1111,9 @@ function JournalApp({
       notes,
       farm: getFormText(form, 'farm'),
       remarks: getFormText(form, 'remarks'),
-      price: Number(form.get('price')),
+      price: priceValue ? Number(priceValue) : undefined,
       weightG,
-      remainingG: getRemainingBagWeight(editingBean, weightG),
+      remainingG: getRemainingBagWeight(editingBean, weightG, data.brews),
       finished: Boolean(editingBean?.finished),
       storage: getFormText(form, 'storage'),
       roastedAt: getFormText(form, 'roastedAt'),
@@ -1393,7 +1406,7 @@ function JournalApp({
       return
     }
     const temperatureUnit: TemperatureUnit = temperatureUnitValue
-    const hasEntries = data.beans.length > 0 || data.equipment.some((item) => item.price != null)
+    const hasEntries = data.beans.some((bean) => bean.price != null) || data.equipment.some((item) => item.price != null)
     if (hasEntries && currency !== data.currency && !window.confirm('Existing prices will not be converted. Continue with the new display currency?')) return
     setData((current) => ({ ...current, currency, temperatureUnit }))
     pushToast('Preferences updated')
@@ -1684,9 +1697,9 @@ function JournalApp({
                       <DetailItem label="Varietal" value={selectedBean.varietals.join(', ')} />
                     </div>
                     <div className="bean-purchase-grid">
-                      <DetailItem label="Price" value={formatCurrency(selectedBean.price, data.currency)} />
-                      <DetailItem label="Bag weight" value={`${selectedBean.weightG} g`} />
-                      <DetailItem label="Status" value={selectedBean.finished ? 'Finished' : `${selectedBean.remainingG} g remaining`} />
+                      <DetailItem label="Price" value={selectedBean.price !== undefined ? formatCurrency(selectedBean.price, data.currency) : ''} />
+                      <DetailItem label="Bag weight" value={selectedBean.weightG !== undefined ? `${selectedBean.weightG} g` : ''} />
+                      <DetailItem label="Status" value={selectedBean.finished ? 'Finished' : selectedBean.remainingG !== undefined ? `${selectedBean.remainingG} g remaining` : 'Active'} />
                       <DetailItem label="Storage method" value={selectedBean.storage} />
                     </div>
                     {selectedBean.remarks && <div className="bean-remarks"><span>Notes</span><p>{selectedBean.remarks}</p></div>}
@@ -2034,9 +2047,10 @@ function JournalApp({
               <Field label="Bag name"><input defaultValue={editingBean?.name ?? ''} maxLength={FIELD_LIMITS.text} name="name" onChange={() => { manualBeanName.current = true }} placeholder="Generated from origin and processing" required /></Field>
               <TagInput initialValues={editingBean?.notes ?? []} label="Tasting notes" name="notes" placeholder="Type a tasting note (Enter or comma to add)" required={false} suggestions={coffeeTastingNoteSuggestions} />
               <div className="form-row two-col">
-                <Field label="Price" unit={data.currency}><input defaultValue={editingBean?.price ?? 25} max={FIELD_LIMITS.coffeeBagPrice} min="0" name="price" placeholder="25.00" required step="0.01" type="number" /></Field>
-                <Field label="Bag weight" unit="g"><input defaultValue={editingBean?.weightG ?? 250} max={FIELD_LIMITS.coffeeBagWeightG} min="1" name="weightG" placeholder="250" required type="number" /></Field>
+                <Field label="Price" optional unit={data.currency}><input defaultValue={editingBean?.price ?? ''} max={FIELD_LIMITS.coffeeBagPrice} min="0" name="price" placeholder="25.00" step="0.01" type="number" /></Field>
+                <Field label="Bag weight" optional unit="g"><input defaultValue={editingBean?.weightG ?? ''} max={FIELD_LIMITS.coffeeBagWeightG} min="1" name="weightG" onChange={(event) => setBagWeightInput(event.currentTarget.value)} placeholder="250" type="number" /></Field>
               </div>
+              {bagWeightWarning !== undefined && <p className="form-hint bag-weight-warning" role="status">You’ve already brewed {bagWeightWarning} g from this bag. This weight is lower, so remaining coffee will show 0 g.</p>}
               <Field label="Roast date"><input defaultValue={editingBean?.roastedAt ?? ''} max="9999-12-31" name="roastedAt" required type="date" /></Field>
               <Field label="Storage method"><input defaultValue={editingBean?.storage ?? data.beans[0]?.storage ?? ''} maxLength={FIELD_LIMITS.text} name="storage" placeholder="Airtight canister, freezer..." required /></Field>
               <Field label="Additional remarks" optional><textarea defaultValue={editingBean?.remarks ?? ''} maxLength={FIELD_LIMITS.longText} name="remarks" placeholder="Anything else to remember about this bag?" rows={2} /></Field>
@@ -2148,7 +2162,9 @@ function CoffeeCard({
   brewCount: number
   onOpen: () => void
 }) {
-  const percent = Math.max(0, Math.min(100, Math.round((bean.remainingG / bean.weightG) * 100)))
+  const percent = bean.weightG && bean.remainingG !== undefined
+    ? Math.max(0, Math.min(100, Math.round((bean.remainingG / bean.weightG) * 100)))
+    : undefined
   const varietalsId = useId()
   return (
     <article className={`coffee-card coffee-${bean.color}${bean.finished ? ' coffee-card-finished' : ''}`}>
@@ -2160,8 +2176,8 @@ function CoffeeCard({
           {bean.varietals.length > 0 && <p className="coffee-card-varietals" id={varietalsId}>{bean.varietals.join(', ')}</p>}
           <div className="tasting-preview">{bean.notes.slice(0, 3).map((note) => <span key={note}>{note}</span>)}</div>
         </div>
-        <div className="coffee-card-bottom"><span className="bag-weight">{bean.weightG} g bag</span><span className="remaining-tag">{bean.finished ? 'Finished' : `${bean.remainingG}g left`}</span></div>
-        <div className="bean-progress"><span style={{ width: `${bean.finished ? 0 : percent}%` }} /></div>
+        <div className="coffee-card-bottom"><span className="bag-weight">{bean.weightG !== undefined ? `${bean.weightG} g bag` : 'Weight not recorded'}</span><span className="remaining-tag">{bean.finished ? 'Finished' : bean.remainingG !== undefined ? `${bean.remainingG}g left` : 'Active'}</span></div>
+        {percent !== undefined && <div className="bean-progress"><span style={{ width: `${bean.finished ? 0 : percent}%` }} /></div>}
       </button>
     </article>
   )

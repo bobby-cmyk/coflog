@@ -47,6 +47,17 @@ describe('isAppData', () => {
     expect(isAppData({ ...initialData(), beans: [validBean] })).toBe(true)
   })
 
+  it('allows missing coffee bag price and inventory while keeping known weights consistent', () => {
+    const { price: _price, weightG: _weightG, remainingG: _remainingG, ...sample } = validBean
+    expect(isAppData({ ...initialData(), beans: [sample] })).toBe(true)
+    expect(isAppData({ ...initialData(), beans: [{ ...sample, price: 0 }] })).toBe(true)
+    expect(isAppData({ ...initialData(), beans: [{ ...sample, weightG: 10, remainingG: 10 }] })).toBe(true)
+    expect(isAppData({ ...initialData(), beans: [{ ...sample, weightG: 10 }] })).toBe(false)
+    expect(isAppData({ ...initialData(), beans: [{ ...sample, remainingG: 10 }] })).toBe(false)
+    expect(isAppData({ ...initialData(), beans: [{ ...sample, price: '25' }] })).toBe(false)
+    expect(isAppData({ ...initialData(), beans: [{ ...sample, weightG: null }] })).toBe(false)
+  })
+
   describe('create-only journal saves', () => {
     it('creates a missing journal without overwriting an existing one', async () => {
       let storedJournal: string | null = null

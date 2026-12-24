@@ -11,9 +11,9 @@ export type CoffeeBean = {
   notes: string[]
   farm: string
   remarks: string
-  price: number
-  weightG: number
-  remainingG: number
+  price?: number
+  weightG?: number
+  remainingG?: number
   finished: boolean
   storage: string
   roastedAt?: string

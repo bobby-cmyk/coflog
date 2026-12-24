@@ -100,17 +100,36 @@ export function getUniqueCopyName(original: string, existingNames: readonly stri
   return name
 }
 
-export function getRemainingBagWeight(bean: Pick<CoffeeBean, 'remainingG' | 'weightG'> | undefined, weightG: number): number {
+export function getBrewedCoffeeWeight(beanId: string, brews: readonly Pick<Brew, 'beanId' | 'beansG'>[]): number {
+  return Number(brews.reduce((total, brew) => brew.beanId === beanId ? total + brew.beansG : total, 0).toFixed(8))
+}
+
+export function getBagWeightWarning(beanId: string, weightG: number | undefined, brews: readonly Pick<Brew, 'beanId' | 'beansG'>[]): number | undefined {
+  if (weightG === undefined || !Number.isFinite(weightG) || weightG <= 0) return undefined
+  const brewed = getBrewedCoffeeWeight(beanId, brews)
+  return brewed > weightG ? brewed : undefined
+}
+
+export function getRemainingBagWeight(
+  bean: Pick<CoffeeBean, 'id' | 'remainingG' | 'weightG'> | undefined,
+  weightG: number | undefined,
+  brews: readonly Pick<Brew, 'beanId' | 'beansG'>[] = [],
+): number | undefined {
+  if (weightG === undefined) return undefined
   if (!bean) return weightG
+  if (bean.weightG === undefined || bean.remainingG === undefined) {
+    return Math.max(0, Number((weightG - getBrewedCoffeeWeight(bean.id, brews)).toFixed(8)))
+  }
   return Math.max(0, Math.min(weightG, Number((bean.remainingG + weightG - bean.weightG).toFixed(8))))
 }
 
 export function getReactivatedBagWeight(
   bean: Pick<CoffeeBean, 'id' | 'remainingG' | 'weightG'>,
   brews: readonly Pick<Brew, 'beanId' | 'beansG'>[],
-): number {
-  if (bean.remainingG > 0) return bean.remainingG
-  return Math.max(0, Number((bean.weightG - brews.reduce((total, brew) => brew.beanId === bean.id ? total + brew.beansG : total, 0)).toFixed(8)))
+): number | undefined {
+  if (bean.weightG === undefined) return undefined
+  if (bean.remainingG !== undefined && bean.remainingG > 0) return bean.remainingG
+  return Math.max(0, Number((bean.weightG - getBrewedCoffeeWeight(bean.id, brews)).toFixed(8)))
 }
 
 export function hasEnoughCoffeeForBrew(
@@ -118,8 +137,10 @@ export function hasEnoughCoffeeForBrew(
   previousBrew: Pick<Brew, 'beanId' | 'beansG'> | undefined,
   nextDose: number,
 ): boolean {
+  if (!Number.isFinite(nextDose)) return false
+  if (bean.remainingG === undefined) return true
   const previousDose = previousBrew?.beanId === bean.id ? previousBrew.beansG : 0
-  return Number.isFinite(nextDose) && nextDose - previousDose <= bean.remainingG + 1e-9
+  return nextDose - previousDose <= bean.remainingG + 1e-9
 }
 
 export function reconcileBagAfterBrew(
@@ -127,6 +148,7 @@ export function reconcileBagAfterBrew(
   previousBrew: Pick<Brew, 'beanId' | 'beansG'> | undefined,
   nextBrew: Pick<Brew, 'beanId' | 'beansG'> | undefined,
 ): CoffeeBean {
+  if (bean.weightG === undefined || bean.remainingG === undefined) return bean
   // A finished zero-balance bag may be legacy data; recalculate it when reactivated.
   if (bean.finished && bean.remainingG === 0) return bean
   const previousDose = previousBrew?.beanId === bean.id ? previousBrew.beansG : 0

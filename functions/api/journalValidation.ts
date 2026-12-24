@@ -32,9 +32,10 @@ function isCoffeeBean(value: unknown): value is CoffeeBean {
     isOptionalString(value.addedAt) &&
     isOptionalNumber(value.elevationMin) &&
     isOptionalNumber(value.elevationMax) &&
-    isFiniteNumber(value.price) &&
-    isFiniteNumber(value.weightG) &&
-    isFiniteNumber(value.remainingG) &&
+    isOptionalNumber(value.price) &&
+    isOptionalNumber(value.weightG) &&
+    isOptionalNumber(value.remainingG) &&
+    (value.weightG === undefined ? value.remainingG === undefined : isFiniteNumber(value.remainingG)) &&
     typeof value.finished === 'boolean' &&
     isStringArray(value.varietals) &&
     isStringArray(value.notes)

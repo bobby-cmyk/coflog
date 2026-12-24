@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   formatDrawdown,
   formatTemperature,
+  getBagWeightWarning,
+  getBrewedCoffeeWeight,
   getDrawdownFields,
   getFormTags,
   getFormText,
@@ -135,28 +137,56 @@ describe('getGeneratedBeanName', () => {
 
 describe('getRemainingBagWeight', () => {
   it('starts new bags full and preserves the remaining weight when the size is unchanged', () => {
-    const finishedBag = { finished: true, weightG: 250, remainingG: 80 }
+    const finishedBag = { id: 'bag', finished: true, weightG: 250, remainingG: 80 }
     expect(getRemainingBagWeight(undefined, 250)).toBe(250)
     expect(getRemainingBagWeight(finishedBag, 250)).toBe(80)
   })
 
   it('applies size changes to full and partly used bags', () => {
-    expect(getRemainingBagWeight({ weightG: 10, remainingG: 10 }, 20)).toBe(20)
-    expect(getRemainingBagWeight({ weightG: 10, remainingG: 10 }, 5)).toBe(5)
-    expect(getRemainingBagWeight({ weightG: 250, remainingG: 80 }, 300)).toBe(130)
-    expect(getRemainingBagWeight({ weightG: 250, remainingG: 80 }, 200)).toBe(30)
-    expect(getRemainingBagWeight({ weightG: 250, remainingG: 80 }, 150)).toBe(0)
+    expect(getRemainingBagWeight({ id: 'bag', weightG: 10, remainingG: 10 }, 20)).toBe(20)
+    expect(getRemainingBagWeight({ id: 'bag', weightG: 10, remainingG: 10 }, 5)).toBe(5)
+    expect(getRemainingBagWeight({ id: 'bag', weightG: 250, remainingG: 80 }, 300)).toBe(130)
+    expect(getRemainingBagWeight({ id: 'bag', weightG: 250, remainingG: 80 }, 200)).toBe(30)
+    expect(getRemainingBagWeight({ id: 'bag', weightG: 250, remainingG: 80 }, 150)).toBe(0)
   })
 
   it('applies size changes to empty and finished bags without making the balance negative', () => {
-    expect(getRemainingBagWeight({ weightG: 10, remainingG: 0 }, 15)).toBe(5)
-    expect(getRemainingBagWeight({ weightG: 10, remainingG: 0 }, 5)).toBe(0)
-    expect(getRemainingBagWeight({ weightG: 250, remainingG: 80, finished: true }, 300)).toBe(130)
-    expect(getRemainingBagWeight({ weightG: 250, remainingG: 0, finished: true }, 300)).toBe(50)
+    expect(getRemainingBagWeight({ id: 'bag', weightG: 10, remainingG: 0 }, 15)).toBe(5)
+    expect(getRemainingBagWeight({ id: 'bag', weightG: 10, remainingG: 0 }, 5)).toBe(0)
+    expect(getRemainingBagWeight({ id: 'bag', weightG: 250, remainingG: 80, finished: true }, 300)).toBe(130)
+    expect(getRemainingBagWeight({ id: 'bag', weightG: 250, remainingG: 0, finished: true }, 300)).toBe(50)
   })
 
   it('avoids floating-point artifacts when editing a bag with a fractional balance', () => {
-    expect(getRemainingBagWeight({ weightG: 10, remainingG: 0.3 - 0.2 }, 11)).toBe(1.1)
+    expect(getRemainingBagWeight({ id: 'bag', weightG: 10, remainingG: 0.3 - 0.2 }, 11)).toBe(1.1)
+  })
+
+  it('leaves unknown weights untracked and accounts for linked brews when a weight is added later', () => {
+    const bag = { id: 'bag' }
+    const brews = [{ beanId: 'bag', beansG: 4.1 }, { beanId: 'other', beansG: 20 }, { beanId: 'bag', beansG: 2.2 }]
+    expect(getRemainingBagWeight(undefined, undefined)).toBeUndefined()
+    expect(getRemainingBagWeight(bag, undefined, brews)).toBeUndefined()
+    expect(getRemainingBagWeight(bag, 10, brews)).toBe(3.7)
+    expect(getRemainingBagWeight(bag, 5, brews)).toBe(0)
+    expect(getRemainingBagWeight(bag, 10)).toBe(10)
+  })
+})
+
+describe('getBagWeightWarning', () => {
+  const brews = [{ beanId: 'bag', beansG: 4.1 }, { beanId: 'other', beansG: 20 }, { beanId: 'bag', beansG: 2.2 }]
+
+  it('warns only when the entered weight is below the total brewed for this bag', () => {
+    expect(getBrewedCoffeeWeight('bag', brews)).toBe(6.3)
+    expect(getBagWeightWarning('bag', 5, brews)).toBe(6.3)
+    expect(getBagWeightWarning('bag', 6.3, brews)).toBeUndefined()
+    expect(getBagWeightWarning('bag', 10, brews)).toBeUndefined()
+    expect(getBagWeightWarning('missing', 5, brews)).toBeUndefined()
+  })
+
+  it('does not warn when weight is unknown or invalid', () => {
+    expect(getBagWeightWarning('bag', undefined, brews)).toBeUndefined()
+    expect(getBagWeightWarning('bag', 0, brews)).toBeUndefined()
+    expect(getBagWeightWarning('bag', Number.NaN, brews)).toBeUndefined()
   })
 })
 
@@ -249,6 +279,13 @@ describe('reconcileBagAfterBrew', () => {
     expect(getReactivatedBagWeight(finishedBag, [oldBrew])).toBe(80)
     expect(reconcileBagAfterBrew({ ...emptyBag, finished: false }, oldBrew, undefined).remainingG).toBe(20)
   })
+
+  it('does not track inventory on a bag with no known weight', () => {
+    const bag = { ...finishedBag, weightG: undefined, remainingG: undefined }
+    expect(reconcileBagAfterBrew(bag, undefined, { beanId: 'bag', beansG: 40 })).toBe(bag)
+    expect(reconcileBagAfterBrew(bag, oldBrew, undefined)).toBe(bag)
+    expect(getReactivatedBagWeight(bag, [oldBrew])).toBeUndefined()
+  })
 })
 
 describe('hasEnoughCoffeeForBrew', () => {
@@ -259,6 +296,11 @@ describe('hasEnoughCoffeeForBrew', () => {
     expect(hasEnoughCoffeeForBrew(bag, undefined, 20)).toBe(false)
     expect(hasEnoughCoffeeForBrew(bag, undefined, 15)).toBe(true)
     expect(hasEnoughCoffeeForBrew({ ...bag, remainingG: 0 }, undefined, 0.1)).toBe(false)
+  })
+
+  it('allows brewing without a known balance but still rejects invalid doses', () => {
+    expect(hasEnoughCoffeeForBrew({ id: 'bag' }, undefined, 100)).toBe(true)
+    expect(hasEnoughCoffeeForBrew({ id: 'bag' }, undefined, Number.NaN)).toBe(false)
   })
 
   it('only credits the previous dose when editing a brew from the same bag', () => {
