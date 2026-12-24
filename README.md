@@ -61,7 +61,7 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 - Editing a bag's weight adjusts its remaining coffee by the same amount; it never falls below zero.
 - See varietals on coffee bag cards, and open a bag for its origin, process, storage, purchase details, and connected brew history.
 - Add gear with optional purchase prices and dates; gear profiles record the brewer, kettle, grinder, and scale used.
-- Retire or reactivate gear; retired items remain in existing profiles and brew history but cannot be added to new profiles or used in new brews.
+- Retire or reactivate gear; retired items remain in existing profiles and brew history but cannot be added to new profiles or used in new brews. Profiles containing retired gear are greyed out and labeled.
 - Create profiles by selecting one brewer, kettle, grinder, and scale from saved gear.
 - Keep recipes independent from gear profiles, with descriptions and free-form brew instructions.
 - Log a brew from a coffee bag, defaulting to selections from the chronologically latest brew when available.

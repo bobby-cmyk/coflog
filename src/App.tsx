@@ -1815,7 +1815,10 @@ function JournalApp({
             </section>
             <section className="panel profile-section">
               <div className="panel-heading"><h2>Gear profiles{!usableProfiles.length && <RequirementMark label="Gear profile" />}</h2><button className="button button-outline" disabled={missingEquipmentKinds.length > 0} onClick={() => openModal('profile')} type="button">Create profile</button></div>
-              {data.profiles.map((profile) => <button aria-label={`View ${profile.name} gear profile details`} className="profile-card profile-card-button" key={profile.id} onClick={() => openRecordDetails({ kind: 'profile', id: profile.id })} type="button"><span className="profile-card-heading"><strong>{profile.name}</strong>{!isProfileUsable(profile, equipmentById) && <span>Contains retired gear</span>}</span><span className="gear-tags">{profile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{equipmentItemLabel(item.type)}: {item.name}{item.retired ? ' (Retired)' : ''}</span>)}</span>{profile.id === previousBrew?.profileId && <span className="profile-card-footer"><span className="default-pill last-used-pill">Last used</span></span>}</button>)}
+              {data.profiles.map((profile) => {
+                const containsRetiredGear = !isProfileUsable(profile, equipmentById)
+                return <button aria-label={`View ${profile.name} gear profile details${containsRetiredGear ? ', contains retired gear' : ''}`} className={`profile-card profile-card-button${containsRetiredGear ? ' profile-card-retired' : ''}`} key={profile.id} onClick={() => openRecordDetails({ kind: 'profile', id: profile.id })} type="button"><span className="profile-card-heading"><strong>{profile.name}</strong>{containsRetiredGear && <span className="profile-card-status">Contains retired gear</span>}</span><span className="gear-tags">{profile.equipmentIds.map((id) => equipmentById.get(id)).filter((item): item is EquipmentItem => Boolean(item)).map((item) => <span key={item.id}>{equipmentItemLabel(item.type)}: {item.name}{item.retired ? ' (Retired)' : ''}</span>)}</span>{profile.id === previousBrew?.profileId && <span className="profile-card-footer"><span className="default-pill last-used-pill">Last used</span></span>}</button>
+              })}
               {!data.profiles.length && <EmptyState title="No profiles" text="Add one of each gear type to create a profile." />}
             </section>
           </div>
@@ -1921,7 +1924,7 @@ function JournalApp({
           <div className="record-detail">
             <div className="record-fact-grid">
               <DetailItem label="Used in brews" value={String(data.brews.filter((brew) => brew.profileId === viewedProfile.id).length)} />
-              <DetailItem label="Status" value={viewedProfile.id === previousBrew?.profileId ? 'Last used' : 'Saved profile'} />
+              <DetailItem label="Status" value={!isProfileUsable(viewedProfile, equipmentById) ? (viewedProfile.id === previousBrew?.profileId ? 'Last used · Contains retired gear' : 'Contains retired gear') : (viewedProfile.id === previousBrew?.profileId ? 'Last used' : 'Saved profile')} />
             </div>
             <section className="record-detail-section">
               <div className="eyebrow">GEAR IN THIS PROFILE</div>

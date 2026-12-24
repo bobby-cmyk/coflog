@@ -217,9 +217,12 @@ h1, h2, h3, p { margin-top: 0; }
 .profile-card { padding: 12px 0; border-top: 1px solid #f0f1ec; }
 .profile-card-button { display: block; width: 100%; border-right: 0; border-bottom: 0; border-left: 0; color: inherit; background: transparent; font: inherit; text-align: left; cursor: pointer; }
 .profile-card-button:hover { background: #fbfcf9; }
+.profile-card-button.profile-card-retired, .profile-card-button.profile-card-retired:hover { background-color: #e8e8e8 !important; }
+.profile-card-retired .profile-card-heading strong, .profile-card-retired .gear-tags, .profile-card-retired .profile-card-footer { opacity: .68; filter: grayscale(1); }
 .profile-card-button:focus-visible { outline: 2px solid #aebda5; outline-offset: -2px; }
 .profile-card-heading { display: flex; align-items: center; gap: 9px; }
 .profile-card-heading strong { flex: 1; }
+.profile-card-status { color: #555; font-size: 11px; }
 .profile-card-footer { display: flex; margin: 9px 0 0 40px; }
 .gear-tags { display: flex; flex-wrap: wrap; gap: 5px; margin: 9px 0 0 40px; }
 .gear-tags span { padding: 4px 6px; border: 1px solid #eef0ea; border-radius: 4px; color: #848a80; background: #fbfcfa; font-size: 10px; }
