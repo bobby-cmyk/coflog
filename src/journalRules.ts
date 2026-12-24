@@ -56,8 +56,9 @@ export function getUniqueCopyName(original: string, existingNames: readonly stri
   return name
 }
 
-export function getRemainingBagWeight(bean: Pick<CoffeeBean, 'remainingG'> | undefined, weightG: number): number {
-  return bean ? Math.max(0, Math.min(weightG, bean.remainingG)) : weightG
+export function getRemainingBagWeight(bean: Pick<CoffeeBean, 'remainingG' | 'weightG'> | undefined, weightG: number): number {
+  if (!bean) return weightG
+  return Math.max(0, Math.min(weightG, Number((bean.remainingG + weightG - bean.weightG).toFixed(8))))
 }
 
 export function getReactivatedBagWeight(

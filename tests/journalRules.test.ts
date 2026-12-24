@@ -98,15 +98,29 @@ describe('getGeneratedBeanName', () => {
 })
 
 describe('getRemainingBagWeight', () => {
-  it('starts new bags full and preserves the remaining weight when editing finished bags', () => {
-    const finishedBag = { finished: true, remainingG: 80 }
+  it('starts new bags full and preserves the remaining weight when the size is unchanged', () => {
+    const finishedBag = { finished: true, weightG: 250, remainingG: 80 }
     expect(getRemainingBagWeight(undefined, 250)).toBe(250)
     expect(getRemainingBagWeight(finishedBag, 250)).toBe(80)
   })
 
-  it('clamps the remaining weight to the edited bag weight', () => {
-    expect(getRemainingBagWeight({ remainingG: 80 }, 50)).toBe(50)
-    expect(getRemainingBagWeight({ remainingG: 0 }, 250)).toBe(0)
+  it('applies size changes to full and partly used bags', () => {
+    expect(getRemainingBagWeight({ weightG: 10, remainingG: 10 }, 20)).toBe(20)
+    expect(getRemainingBagWeight({ weightG: 10, remainingG: 10 }, 5)).toBe(5)
+    expect(getRemainingBagWeight({ weightG: 250, remainingG: 80 }, 300)).toBe(130)
+    expect(getRemainingBagWeight({ weightG: 250, remainingG: 80 }, 200)).toBe(30)
+    expect(getRemainingBagWeight({ weightG: 250, remainingG: 80 }, 150)).toBe(0)
+  })
+
+  it('applies size changes to empty and finished bags without making the balance negative', () => {
+    expect(getRemainingBagWeight({ weightG: 10, remainingG: 0 }, 15)).toBe(5)
+    expect(getRemainingBagWeight({ weightG: 10, remainingG: 0 }, 5)).toBe(0)
+    expect(getRemainingBagWeight({ weightG: 250, remainingG: 80, finished: true }, 300)).toBe(130)
+    expect(getRemainingBagWeight({ weightG: 250, remainingG: 0, finished: true }, 300)).toBe(50)
+  })
+
+  it('avoids floating-point artifacts when editing a bag with a fractional balance', () => {
+    expect(getRemainingBagWeight({ weightG: 10, remainingG: 0.3 - 0.2 }, 11)).toBe(1.1)
   })
 })
 
