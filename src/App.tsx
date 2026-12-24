@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import JSZip from 'jszip'
 import {
   ArrowRight,
@@ -2144,11 +2144,17 @@ function CoffeeCard({
   onOpen: () => void
 }) {
   const percent = Math.max(0, Math.min(100, Math.round((bean.remainingG / bean.weightG) * 100)))
+  const varietalsId = useId()
   return (
     <article className={`coffee-card coffee-${bean.color}${bean.finished ? ' coffee-card-finished' : ''}`}>
-      <button aria-label={`Open ${bean.name}, ${brewCount} brews`} className="coffee-card-open" onClick={onOpen} type="button">
+      <button aria-describedby={bean.varietals.length ? varietalsId : undefined} aria-label={`Open ${bean.name}, ${brewCount} brews`} className="coffee-card-open" onClick={onOpen} type="button">
         <div className="coffee-card-top"><span className="coffee-badge">{bean.roastedAt ? `Roasted ${formatDate(bean.roastedAt, { month: 'short', day: 'numeric', year: 'numeric' })}` : 'Roast date not set'}</span><span className="bag-brew-count">{brewCount} {brewCount === 1 ? 'brew' : 'brews'}</span></div>
-        <div className="coffee-card-copy"><span className="coffee-roaster">{bean.roaster}</span><h3>{bean.name}</h3><div className="tasting-preview">{bean.notes.slice(0, 3).map((note) => <span key={note}>{note}</span>)}</div></div>
+        <div className="coffee-card-copy">
+          <span className="coffee-roaster">{bean.roaster}</span>
+          <h3>{bean.name}</h3>
+          {bean.varietals.length > 0 && <p className="coffee-card-varietals" id={varietalsId}>{bean.varietals.join(', ')}</p>}
+          <div className="tasting-preview">{bean.notes.slice(0, 3).map((note) => <span key={note}>{note}</span>)}</div>
+        </div>
         <div className="coffee-card-bottom"><span className="bag-weight">{bean.weightG} g bag</span><span className="remaining-tag">{bean.finished ? 'Finished' : `${bean.remainingG}g left`}</span></div>
         <div className="bean-progress"><span style={{ width: `${bean.finished ? 0 : percent}%` }} /></div>
       </button>

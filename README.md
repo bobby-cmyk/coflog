@@ -59,7 +59,7 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 - Text fields trim leading and trailing whitespace when saved; individual varietals and tasting notes are trimmed as well and cannot be added twice.
 - Mark coffee bags finished or active with a toggle; finished bags are dimmed and cannot be used for new brews.
 - Editing a bag's weight adjusts its remaining coffee by the same amount; it never falls below zero.
-- Open a coffee bag to see its origin, process, varietals, storage, purchase details, and connected brew history.
+- See varietals on coffee bag cards, and open a bag for its origin, process, storage, purchase details, and connected brew history.
 - Add gear with optional purchase prices and dates; gear profiles record the brewer, kettle, grinder, and scale used.
 - Retire or reactivate gear; retired items remain in existing profiles and brew history but cannot be added to new profiles or used in new brews.
 - Create profiles by selecting one brewer, kettle, grinder, and scale from saved gear.
