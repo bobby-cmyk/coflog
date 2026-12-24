@@ -3,6 +3,8 @@ import {
   formatDrawdown,
   formatTemperature,
   getDrawdownFields,
+  getFormTags,
+  getFormText,
   getLatestBrew,
   getDefaultBeanId,
   getDefaultBrewTemperature,
@@ -10,12 +12,15 @@ import {
   getReactivatedBagWeight,
   getRemainingBagWeight,
   getStoredBrewTemperature,
+  getTagAdditions,
   getUniqueCopyName,
   hasEnoughCoffeeForBrew,
   isProfileUsable,
+  normalizeTags,
   reconcileBagAfterBrew,
   sortEquipmentByRetirement,
   toggleTastingNote,
+  trimTags,
 } from '../src/journalRules'
 import type { CoffeeBean, EquipmentItem, EquipmentProfile } from '../src/model'
 
@@ -35,6 +40,37 @@ const brew = (id: string, brewedAt: string) => ({
   comments: '',
   rating: 4,
   nextSteps: '',
+})
+
+describe('text field whitespace', () => {
+  it('trims outer whitespace without changing spacing or line breaks inside text', () => {
+    const form = new FormData()
+    form.set('farm', ' \t La  Esperanza \n')
+    form.set('notes', ' \n First line\n  Second line \t')
+    form.set('empty', ' \n ')
+    expect(getFormText(form, 'farm')).toBe('La  Esperanza')
+    expect(getFormText(form, 'notes')).toBe('First line\n  Second line')
+    expect(getFormText(form, 'empty')).toBe('')
+    expect(getFormText(form, 'missing')).toBe('')
+  })
+
+  it('trims each tasting note and varietal, removes blanks and case-insensitive duplicates', () => {
+    const form = new FormData()
+    form.set('notes', ' Citrus ,  , Dark Chocolate, CITRUS ')
+    form.set('notesEntry', '  dark chocolate , Berry  ')
+    expect(getFormTags(form, 'notes')).toEqual(['Citrus', 'Dark Chocolate', 'Berry'])
+    expect(normalizeTags(['  Geisha ', '', ' GEISHA ', ' Caturra '])).toEqual(['Geisha', 'Caturra'])
+    expect(trimTags(['  Citrus, floral  ', '  '])).toEqual(['Citrus, floral'])
+  })
+
+  it('reports already-added notes without adding them again, including repeats in the same entry', () => {
+    expect(getTagAdditions([' Citrus '], ' citrus, CITRUS, Berry, berry, Floral ')).toEqual({
+      additions: ['Berry', 'Floral'],
+      duplicates: ['Citrus', 'Berry'],
+    })
+    expect(getTagAdditions(['Citrus'], ' CITRUS ')).toEqual({ additions: [], duplicates: ['Citrus'] })
+    expect(getTagAdditions([], '  , ')).toEqual({ additions: [], duplicates: [] })
+  })
 })
 
 describe('brew temperatures', () => {

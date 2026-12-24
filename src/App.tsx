@@ -27,7 +27,10 @@ import {
   formatDrawdown,
   formatTemperature,
   getDrawdownFields,
+  getFormTags,
+  getFormText,
   getLatestBrew,
+  getTagAdditions,
   getDefaultBeanId,
   getDefaultBrewTemperature,
   getGeneratedBeanName,
@@ -40,6 +43,7 @@ import {
   reconcileBagAfterBrew,
   sortEquipmentByRetirement,
   toggleTastingNote,
+  trimTags,
 } from './journalRules'
 import './App.css'
 
@@ -88,15 +92,16 @@ function formHasOverlongText(form: HTMLFormElement): boolean {
   return Array.from(form.elements).some((element) =>
     (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) &&
     element.maxLength >= 0 &&
-    element.value.length > element.maxLength,
+    (element instanceof HTMLInputElement && element.type === 'hidden' ? element.value.length : element.value.trim().length) > element.maxLength,
   )
 }
 
 function formHasBlankRequiredText(form: HTMLFormElement): boolean {
   const blank = Array.from(form.elements).find((element) =>
-    element instanceof HTMLInputElement && element.type === 'text' && element.required && !element.value.trim(),
+    (element instanceof HTMLInputElement && element.type === 'text' || element instanceof HTMLTextAreaElement) &&
+    element.required && !element.value.trim(),
   )
-  if (blank instanceof HTMLInputElement) blank.focus()
+  if (blank instanceof HTMLInputElement || blank instanceof HTMLTextAreaElement) blank.focus()
   return Boolean(blank)
 }
 
@@ -249,6 +254,7 @@ function normalizeJournalData(stored: StoredAppData): AppData {
       delete normalizedBean.elevation
       return {
         ...normalizedBean,
+        notes: Array.isArray(bean.notes) ? trimTags(bean.notes.filter((value): value is string => typeof value === 'string')) : [],
         remainingG: typeof bean.remainingG === 'number' && Number.isFinite(bean.remainingG)
           ? Number(bean.remainingG.toFixed(8))
           : bean.remainingG,
@@ -1055,19 +1061,15 @@ function JournalApp({
       return
     }
     const weightG = Number(form.get('weightG'))
-    const elevationMinValue = String(form.get('elevationMin') ?? '').trim()
-    const elevationMaxValue = String(form.get('elevationMax') ?? '').trim()
+    const elevationMinValue = getFormText(form, 'elevationMin')
+    const elevationMaxValue = getFormText(form, 'elevationMax')
     const elevationMin = elevationMinValue ? Number(elevationMinValue) : undefined
     const elevationMax = elevationMaxValue ? Number(elevationMaxValue) : undefined
     if (elevationMin !== undefined && elevationMax !== undefined && elevationMin > elevationMax) {
       setToast('Elevation minimum must be less than or equal to maximum.')
       return
     }
-    const varietalValues = [form.get('varietals'), form.get('varietalsEntry')]
-      .flatMap((value) => String(value ?? '').split(','))
-      .map((value) => value.trim())
-      .filter(Boolean)
-    const varietals = [...new Map(varietalValues.map((value) => [value.toLowerCase(), value])).values()]
+    const varietals = getFormTags(form, 'varietals')
     if (varietals.length > FIELD_LIMITS.tags || varietals.some((value) => value.length > FIELD_LIMITS.tag)) {
       setToast(`Use up to ${FIELD_LIMITS.tags} varietals, with no more than ${FIELD_LIMITS.tag} characters each.`)
       return
@@ -1076,34 +1078,30 @@ function JournalApp({
       setToast('Add at least one varietal.')
       return
     }
-    const noteValues = [form.get('notes'), form.get('notesEntry')]
-      .flatMap((value) => String(value ?? '').split(','))
-      .map((value) => value.trim())
-      .filter(Boolean)
-    const notes = [...new Map(noteValues.map((value) => [value.toLowerCase(), value])).values()]
+    const notes = getFormTags(form, 'notes')
     if (notes.length > FIELD_LIMITS.tags || notes.some((value) => value.length > FIELD_LIMITS.tag)) {
       setToast(`Use up to ${FIELD_LIMITS.tags} tasting notes, with no more than ${FIELD_LIMITS.tag} characters each.`)
       return
     }
     const bean: CoffeeBean = {
       id: editingBean?.id ?? uid(),
-      name: String(form.get('name')).trim(),
-      roaster: String(form.get('roaster')).trim(),
-      country: String(form.get('country') ?? '').trim(),
-      region: String(form.get('region') ?? '').trim(),
-      process: String(form.get('process') ?? '').trim(),
+      name: getFormText(form, 'name'),
+      roaster: getFormText(form, 'roaster'),
+      country: getFormText(form, 'country'),
+      region: getFormText(form, 'region'),
+      process: getFormText(form, 'process'),
       elevationMin,
       elevationMax,
       varietals,
       notes,
-      farm: String(form.get('farm') ?? '').trim(),
-      remarks: String(form.get('remarks') ?? '').trim(),
+      farm: getFormText(form, 'farm'),
+      remarks: getFormText(form, 'remarks'),
       price: Number(form.get('price')),
       weightG,
       remainingG: getRemainingBagWeight(editingBean, weightG),
       finished: Boolean(editingBean?.finished),
-      storage: String(form.get('storage') ?? '').trim(),
-      roastedAt: String(form.get('roastedAt') ?? '').trim(),
+      storage: getFormText(form, 'storage'),
+      roastedAt: getFormText(form, 'roastedAt'),
       purchasedAt: editingBean?.purchasedAt,
       color: editingBean?.color ?? beanColors[data.beans.length % beanColors.length],
       addedAt: recordAddedAt(editingBean),
@@ -1153,8 +1151,8 @@ function JournalApp({
     }
     const water: WaterProduct = {
       id: editingWater?.id ?? uid(),
-      name: String(form.get('name')).trim(),
-      description: String(form.get('description') ?? '').trim(),
+      name: getFormText(form, 'name'),
+      description: getFormText(form, 'description'),
       addedAt: recordAddedAt(editingWater),
     }
     setData((current) => ({
@@ -1183,9 +1181,9 @@ function JournalApp({
     }
     const recipe: Recipe = {
       id: editingRecipe?.id ?? uid(),
-      name: String(form.get('name')).trim(),
-      description: String(form.get('description') ?? '').trim(),
-      instructions: String(form.get('instructions') ?? '').trim(),
+      name: getFormText(form, 'name'),
+      description: getFormText(form, 'description'),
+      instructions: getFormText(form, 'instructions'),
       addedAt: recordAddedAt(editingRecipe),
     }
     setData((current) => ({
@@ -1221,7 +1219,7 @@ function JournalApp({
     const items = selectedEquipment.filter((item): item is EquipmentItem => Boolean(item))
     const profile: EquipmentProfile = {
       id: editingProfile?.id ?? uid(),
-      name: String(form.get('name')).trim(),
+      name: getFormText(form, 'name'),
       equipmentIds: items.map((item) => item.id),
       addedAt: recordAddedAt(editingProfile),
     }
@@ -1249,16 +1247,16 @@ function JournalApp({
       setToast('This gear item is no longer available.')
       return
     }
-    const purchasedAt = String(form.get('purchasedAt') ?? '') || undefined
+    const purchasedAt = getFormText(form, 'purchasedAt') || undefined
     if (purchasedAt && purchasedAt > dateInputValue()) {
       setToast('Purchase date cannot be in the future.')
       return
     }
-    const priceValue = String(form.get('price') ?? '').trim()
+    const priceValue = getFormText(form, 'price')
     const item: EquipmentItem = {
       id: editingEquipment?.id ?? uid(),
       type: selectedEquipmentKind,
-      name: String(form.get('name')).trim(),
+      name: getFormText(form, 'name'),
       retired: editingEquipment?.retired,
       price: priceValue === '' ? undefined : Number(priceValue),
       purchasedAt,
@@ -1305,10 +1303,10 @@ function JournalApp({
       setToast('Choose a gear profile with active gear before brewing.')
       return
     }
-    const grindSetting = String(form.get('grindSize') ?? '').trim()
-    const temperatureInput = String(form.get('temperatureC') ?? '').trim()
-    const drawdownMinutes = String(form.get('drawdownMinutes') ?? '').trim()
-    const drawdownSeconds = String(form.get('drawdownSeconds') ?? '').trim()
+    const grindSetting = getFormText(form, 'grindSize')
+    const temperatureInput = getFormText(form, 'temperatureC')
+    const drawdownMinutes = getFormText(form, 'drawdownMinutes')
+    const drawdownSeconds = getFormText(form, 'drawdownSeconds')
     const brew: Brew = {
       id: editingBrew?.id ?? uid(),
       brewedAt: String(form.get('brewedAt')),
@@ -1324,9 +1322,9 @@ function JournalApp({
         : null,
       grindSize: grindSetting ? Number(grindSetting) : null,
       notes: brewNotes,
-      comments: String(form.get('comments') ?? '').trim(),
+      comments: getFormText(form, 'comments'),
       rating: Number(form.get('rating') || 0),
-      nextSteps: String(form.get('nextSteps') ?? '').trim(),
+      nextSteps: getFormText(form, 'nextSteps'),
     }
     setData((current) => {
       const beans = current.beans.map((bean) => reconcileBagAfterBrew(bean, editingBrew, brew))
@@ -2255,31 +2253,25 @@ function EmptyState({ title, text }: { title: string; text?: string }) {
 }
 
 function TagInput({ initialValues, label, name, placeholder, required = true, suggestions = [] }: { initialValues: string[]; label: string; name: string; placeholder: string; required?: boolean; suggestions?: string[] }) {
-  const [values, setValues] = useState(initialValues)
+  const [values, setValues] = useState(() => trimTags(initialValues))
   const [draft, setDraft] = useState('')
   const [limitMessage, setLimitMessage] = useState('')
+  const availableSuggestions = suggestions.filter((suggestion) => !values.some((value) => value.toLowerCase() === suggestion.toLowerCase()))
 
   const addValues = (value: string) => {
-    const additions = value.split(',').map((item) => item.trim()).filter(Boolean)
-    if (!additions.length) return
+    const { additions, duplicates } = getTagAdditions(values, value)
+    if (!additions.length && !duplicates.length) return
     if (additions.some((item) => item.length > FIELD_LIMITS.tag)) {
       setLimitMessage(`Each item can be up to ${FIELD_LIMITS.tag} characters.`)
       return
     }
-    const seen = new Set(values.map((item) => item.toLowerCase()))
-    const uniqueAdditions = additions.filter((item) => {
-      const key = item.toLowerCase()
-      if (seen.has(key)) return false
-      seen.add(key)
-      return true
-    })
-    if (values.length + uniqueAdditions.length > FIELD_LIMITS.tags) {
+    if (values.length + additions.length > FIELD_LIMITS.tags) {
       setLimitMessage(`You can add up to ${FIELD_LIMITS.tags} items.`)
       return
     }
-    setValues([...values, ...uniqueAdditions])
+    setValues([...values, ...additions])
     setDraft('')
-    setLimitMessage('')
+    setLimitMessage(duplicates.length ? `Already added: ${duplicates.join(', ')}.` : '')
   }
 
   return (
@@ -2294,7 +2286,7 @@ function TagInput({ initialValues, label, name, placeholder, required = true, su
         ))}</div>}
         <input
           id={`${name}-entry`}
-          list={suggestions.length ? `${name}-suggestions` : undefined}
+          list={availableSuggestions.length ? `${name}-suggestions` : undefined}
           name={`${name}Entry`}
           onBlur={() => addValues(draft)}
           onChange={(event) => { setDraft(event.target.value); setLimitMessage('') }}
@@ -2317,9 +2309,9 @@ function TagInput({ initialValues, label, name, placeholder, required = true, su
         <p className="form-hint" id={`${name}-limits`} role="status">
           {limitMessage || `Up to ${FIELD_LIMITS.tags} items, ${FIELD_LIMITS.tag} characters each.`}
         </p>
-        {suggestions.length > 0 && (
+        {availableSuggestions.length > 0 && (
           <datalist id={`${name}-suggestions`}>
-            {suggestions.map((suggestion) => <option key={suggestion} value={suggestion} />)}
+            {availableSuggestions.map((suggestion) => <option key={suggestion} value={suggestion} />)}
           </datalist>
         )}
         <input name={name} type="hidden" value={values.join(', ')} />

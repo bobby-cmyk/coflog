@@ -1,5 +1,49 @@
 import type { Brew, CoffeeBean, EquipmentItem, EquipmentProfile, TemperatureUnit } from './model'
 
+export function getFormText(form: Pick<FormData, 'get'>, name: string): string {
+  return String(form.get(name) ?? '').trim()
+}
+
+export function trimTags(values: readonly string[]): string[] {
+  return values.map((value) => value.trim()).filter(Boolean)
+}
+
+export function normalizeTags(values: readonly string[]): string[] {
+  const tags = trimTags(values.flatMap((value) => value.split(',')))
+  const seen = new Set<string>()
+  return tags.filter((value) => {
+    const key = value.toLowerCase()
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+export function getTagAdditions(existing: readonly string[], value: string): { additions: string[]; duplicates: string[] } {
+  const seen = new Map(trimTags(existing).map((tag) => [tag.toLowerCase(), tag]))
+  const additions: string[] = []
+  const duplicateKeys = new Set<string>()
+  const duplicates: string[] = []
+  for (const tag of trimTags(value.split(','))) {
+    const key = tag.toLowerCase()
+    const previous = seen.get(key)
+    if (previous !== undefined) {
+      if (!duplicateKeys.has(key)) {
+        duplicates.push(previous)
+        duplicateKeys.add(key)
+      }
+    } else {
+      seen.set(key, tag)
+      additions.push(tag)
+    }
+  }
+  return { additions, duplicates }
+}
+
+export function getFormTags(form: Pick<FormData, 'get'>, name: string): string[] {
+  return normalizeTags([getFormText(form, name), getFormText(form, `${name}Entry`)])
+}
+
 function celsiusToDisplay(value: number, unit: TemperatureUnit): number {
   const converted = unit === 'F' ? value * 9 / 5 + 32 : value
   return unit === 'F' ? Math.round(converted) : Number(converted.toFixed(1))
