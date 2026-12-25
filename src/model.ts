@@ -54,6 +54,25 @@ export type EquipmentProfile = {
   addedAt?: string
 }
 
+export const TASTING_ATTRIBUTES = [
+  { key: 'fragrance', label: 'Fragrance', hint: 'Dry grounds' },
+  { key: 'aroma', label: 'Aroma', hint: 'After adding water' },
+  { key: 'acidity', label: 'Acidity', hint: '' },
+  { key: 'sweetness', label: 'Sweetness', hint: '' },
+  { key: 'body', label: 'Body', hint: '' },
+  { key: 'finish', label: 'Finish', hint: '' },
+] as const
+
+export type TastingAttribute = typeof TASTING_ATTRIBUTES[number]['key']
+
+export type AttributeTasting = {
+  intensity?: number
+  quality?: number
+  note?: string
+}
+
+export type Tasting = Partial<Record<TastingAttribute, AttributeTasting>>
+
 export type Brew = {
   id: string
   brewedAt: string
@@ -68,7 +87,11 @@ export type Brew = {
   grindSize: number | null
   notes: string[]
   comments: string
+  /** Legacy 1–5 star rating; 0 when unrated. Read scores through getBrewScore. */
   rating: number
+  /** Overall score out of 10, in steps of 0.5. */
+  score?: number
+  tasting?: Tasting
   nextSteps: string
 }
 

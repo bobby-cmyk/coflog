@@ -24,6 +24,8 @@ import {
   sortEquipmentByRetirement,
   toggleTastingNote,
   trimTags,
+  cleanTasting,
+  getBrewScore,
 } from '../src/journalRules'
 import type { CoffeeBean, EquipmentItem, EquipmentProfile } from '../src/model'
 
@@ -420,5 +422,19 @@ describe('tasting note selection', () => {
     const selected = ['Main Tastes: Sweet', 'Main Tastes: Bitter', 'Floral']
     expect(toggleTastingNote(selected, 'Main Tastes: Sweet')).toEqual(['Main Tastes: Bitter', 'Floral'])
     expect(toggleTastingNote(['Floral'], 'Floral')).toEqual([])
+  })
+})
+
+describe('tasting', () => {
+  it('doubles legacy star ratings unless a score is saved', () => {
+    expect(getBrewScore({ rating: 4 })).toBe(8)
+    expect(getBrewScore({ rating: 0 })).toBeUndefined()
+    expect(getBrewScore({ rating: 4, score: 0 })).toBe(0)
+  })
+
+  it('drops empty tasting entries and trims notes', () => {
+    expect(cleanTasting({ aroma: { note: '  ' }, body: {} })).toBeUndefined()
+    expect(cleanTasting({ aroma: { intensity: undefined, quality: 3, note: ' Jasmine ' }, finish: {} }))
+      .toEqual({ aroma: { quality: 3, note: 'Jasmine' } })
   })
 })

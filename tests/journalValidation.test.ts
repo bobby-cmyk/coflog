@@ -169,6 +169,17 @@ describe('isAppData', () => {
     expect(isAppData({ ...initialData(), waters: [{ ...water, description: 123 }] })).toBe(false)
   })
 
+  it('accepts optional tasting detail and scores, and rejects out-of-range values', () => {
+    const check = (extra: object) => isAppData({ ...initialData(), brews: [{ ...brewWithOptionalNotes, ...extra }] })
+    expect(check({ score: 0, tasting: {} })).toBe(true)
+    expect(check({ score: 7.5, tasting: { fragrance: { intensity: 1, quality: 5, note: 'Cocoa' }, body: { quality: 3 } } })).toBe(true)
+    for (const score of [-1, 10.5, 7.2, '7', null]) expect(check({ score })).toBe(false)
+    for (const body of [{ intensity: 0 }, { quality: 6 }, { quality: 2.5 }, { note: 1 }, null]) {
+      expect(check({ tasting: { body } })).toBe(false)
+    }
+    expect(check({ tasting: [] })).toBe(false)
+  })
+
   it('accepts brews without a drawdown time', () => {
     expect(isAppData({
       ...initialData(),

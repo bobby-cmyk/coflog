@@ -44,9 +44,14 @@ import {
   reconcileBagAfterBrew,
   sortBeansByFinished,
   sortEquipmentByRetirement,
-  toggleTastingNote,
+  cleanTasting,
+  getBrewScore,
   trimTags,
 } from './journalRules'
+import { TastingFields, TastingSummary } from './TastingFields'
+import { FlavourPicker } from './FlavourPicker'
+import { normalizeTastingNote, tastingNoteLabel } from './flavourWheel'
+import { TASTING_ATTRIBUTES, type Tasting } from './model'
 import './App.css'
 
 type Section = 'coffee' | 'water' | 'recipes' | 'equipment'
@@ -77,6 +82,7 @@ const equipmentExamples: Record<EquipmentKind, string> = {
 const FIELD_LIMITS = {
   text: 200,
   longText: 5_000,
+  tastingNote: 500,
   recipeInstructions: 12_000,
   tag: 100,
   tags: 50,
@@ -215,19 +221,6 @@ type StoredAppData = Omit<Partial<AppData>, 'beans' | 'recipes'> & {
   cafeTastings?: unknown
 }
 
-const wheelGroups = [
-  { name: 'Main Tastes', color: '#8497b2', selectable: false, notes: ['Salty', 'Sour', 'Sweet', 'Bitter', 'Umami'] },
-  { name: 'Floral', color: '#c69bd1', selectable: true, notes: [] },
-  { name: 'Fruity', color: '#f5bc63', selectable: true, notes: ['Berry', 'Dried Fruit', 'Citrus Fruit'] },
-  { name: 'Sweet', color: '#df9b68', selectable: true, notes: ['Vanilla/Vanillin', 'Brown Sugar'] },
-  { name: 'Spice', color: '#cb7655', selectable: true, notes: [] },
-  { name: 'Sour/Fermented', color: '#e98575', selectable: true, notes: ['Sour', 'Fermented'] },
-  { name: 'Nutty/Cocoa', color: '#ab7e5b', selectable: true, notes: ['Nutty', 'Cocoa'] },
-  { name: 'Roasted', color: '#b89270', selectable: true, notes: ['Cereal', 'Burnt', 'Tobacco'] },
-  { name: 'Green/Vegetative', color: '#87a67c', selectable: true, notes: [] },
-  { name: 'Other', color: '#7fa7ab', selectable: true, notes: ['Chemical', 'Musty/Earthy', 'Woody'] },
-]
-
 function normalizeJournalData(stored: StoredAppData): AppData {
   const normalized = { ...stored }
   delete normalized.displayName
@@ -355,18 +348,6 @@ function uid() {
   return crypto.randomUUID()
 }
 
-function tastingNoteLabel(note: string) {
-  const separator = note.indexOf(': ')
-  if (separator === -1) return note
-  const category = note.slice(0, separator)
-  const label = note.slice(separator + 2)
-  return category === 'Main Tastes' || category === 'Main Tastes (2)' ? `${label} (main taste)` : label
-}
-
-function normalizeTastingNote(note: string) {
-  return note.replace(/^Main Tastes \(2\): /, 'Main Tastes: ')
-}
-
 function csvCell(value: unknown) {
   const text = value == null ? '' : Array.isArray(value) ? value.join('; ') : String(value)
   const safe = /^\s*[=+\-@]/.test(text) ? `'${text}` : text
@@ -433,68 +414,6 @@ function NavItem({
   )
 }
 
-function TastingWheel({
-  selected,
-  onChange,
-}: {
-  selected: string[]
-  onChange: (notes: string[]) => void
-}) {
-  const toggle = (note: string) => {
-    onChange(toggleTastingNote(selected, note))
-  }
-
-  return (
-    <div className="wheel-groups">
-      {wheelGroups.map((group) => (
-        <div
-          className={`wheel-group${group.name === 'Main Tastes' ? ' wheel-group-main-tastes' : ''}`}
-          key={group.name}
-          style={{ '--note-color': group.color } as React.CSSProperties}
-        >
-          <div className="wheel-category">
-            {group.selectable ? (
-              <button
-                aria-pressed={selected.includes(group.name)}
-                className={`note-chip wheel-category-choice${selected.includes(group.name) ? ' selected' : ''}`}
-                onClick={() => toggle(group.name)}
-                style={{ '--note-color': group.color } as React.CSSProperties}
-                type="button"
-              >
-                {selected.includes(group.name) && <Check size={12} strokeWidth={2.5} />}
-                {group.name}
-              </button>
-            ) : (
-              <>
-                <span className="wheel-dot" style={{ backgroundColor: group.color }} />
-                {group.name}
-              </>
-            )}
-          </div>
-          {group.notes.length > 0 && <div className="wheel-notes">
-            {group.notes.map((note) => {
-              const value = `${group.name}: ${note}`
-              return (
-                <button
-                  aria-pressed={selected.includes(value)}
-                  className={`note-chip${selected.includes(value) ? ' selected' : ''}`}
-                  key={note}
-                  onClick={() => toggle(value)}
-                  style={{ '--note-color': group.color } as React.CSSProperties}
-                  type="button"
-                >
-                  {selected.includes(value) && <Check size={12} strokeWidth={2.5} />}
-                  {note}
-                </button>
-              )
-            })}
-          </div>}
-        </div>
-      ))}
-    </div>
-  )
-}
-
 function JournalApp({
   initialJournal,
   initialVersion,
@@ -528,7 +447,7 @@ function JournalApp({
   const [returnToBrewId, setReturnToBrewId] = useState<string | null>(null)
   const [selectedEquipmentKind, setSelectedEquipmentKind] = useState<EquipmentKind>('Grinder')
   const [brewNotes, setBrewNotes] = useState<string[]>([])
-  const [brewRating, setBrewRating] = useState(0)
+  const [brewTasting, setBrewTasting] = useState<Tasting>({})
   const [toast, setToast] = useState('')
   const [brewDose, setBrewDose] = useState(15)
   const [brewWater, setBrewWater] = useState(250)
@@ -900,7 +819,7 @@ function JournalApp({
     setReturnToBrewId(null)
     setEditingRecord(edit ?? null)
     setBrewNotes((brewToEdit?.notes ?? []).map(normalizeTastingNote))
-    setBrewRating(brewToEdit?.rating ?? 0)
+    setBrewTasting(brewToEdit?.tasting ?? {})
     setBrewDose(next === 'brew' && brewDefaults && brewDefaults.beansG > 0 ? brewDefaults.beansG : 15)
     setBrewWater(next === 'brew' && brewDefaults && brewDefaults.waterG > 0 ? brewDefaults.waterG : 250)
     setModal(next)
@@ -1338,7 +1257,9 @@ function JournalApp({
       grindSize: grindSetting ? Number(grindSetting) : null,
       notes: brewNotes,
       comments: getFormText(form, 'comments'),
-      rating: Number(form.get('rating') || 0),
+      rating: 0,
+      score: getFormText(form, 'score') ? Number(getFormText(form, 'score')) : undefined,
+      tasting: cleanTasting(brewTasting),
       nextSteps: getFormText(form, 'nextSteps'),
     }
     setData((current) => {
@@ -1369,7 +1290,7 @@ function JournalApp({
         'recipes.csv': { rows: data.recipes, headers: ['id', 'name', 'description', 'instructions', 'addedAt'] },
         'gear.csv': { rows: data.equipment.map((item) => ({ ...item, type: equipmentItemLabel(item.type), retired: Boolean(item.retired) })), headers: ['id', 'type', 'name', 'price', 'purchasedAt', 'addedAt', 'retired'] },
         'gear-profiles.csv': { rows: data.profiles.map(({ id, name, equipmentIds, addedAt }) => ({ id, name, gearIds: equipmentIds, addedAt })), headers: ['id', 'name', 'gearIds', 'addedAt'] },
-        'brews.csv': { rows: data.brews, headers: ['id', 'brewedAt', 'beanId', 'waterId', 'recipeId', 'profileId', 'beansG', 'waterG', 'temperatureC', 'drawdownSeconds', 'grindSize', 'notes', 'comments', 'rating', 'nextSteps'] },
+        'brews.csv': { rows: data.brews.map((brew) => ({ ...brew, score: getBrewScore(brew), ...Object.fromEntries(TASTING_ATTRIBUTES.flatMap(({ key }) => [[`${key}Intensity`, brew.tasting?.[key]?.intensity], [`${key}Quality`, brew.tasting?.[key]?.quality], [`${key}Note`, brew.tasting?.[key]?.note]])) })), headers: ['id', 'brewedAt', 'beanId', 'waterId', 'recipeId', 'profileId', 'beansG', 'waterG', 'temperatureC', 'drawdownSeconds', 'grindSize', 'notes', 'comments', 'score', ...TASTING_ATTRIBUTES.flatMap(({ key }) => [`${key}Intensity`, `${key}Quality`, `${key}Note`]), 'nextSteps'] },
         'profile.csv': { rows: [{ currency: data.currency, temperatureUnit: data.temperatureUnit }], headers: ['currency', 'temperatureUnit'] },
       }
       for (const [fileName, dataset] of Object.entries(datasets)) zip.file(fileName, createCsv(dataset.rows, dataset.headers))
@@ -1618,8 +1539,8 @@ function JournalApp({
         <article className="brew-row" key={brew.id}>
           <button aria-label={`View ${formatDate(brew.brewedAt)} brew details`} className="brew-row-main" onClick={() => openBrewDetails(brew.id)} type="button">
             <span className="brew-date">{formatDate(brew.brewedAt, { month: 'short', day: '2-digit' })}</span>
-            <span className="brew-note-preview">{brew.comments || 'No written note'}</span>
-            <span className="brew-rating"><span className="brew-rating-label">Rating</span><Star size={14} fill="currentColor" /> {brew.rating ? brew.rating.toFixed(1) : '—'}</span>
+            <span className="brew-note-preview">{brew.comments || 'No flavour notes'}</span>
+            <span className="brew-rating"><span className="brew-rating-label">Score</span><Star size={14} fill="currentColor" /> {getBrewScore(brew)?.toFixed(1) ?? '—'}</span>
           </button>
         </article>
       )
@@ -1994,30 +1915,13 @@ function JournalApp({
                   <h3>This brew</h3>
                   <p>Add the details that change from cup to cup.</p>
                 </div>
+                <TastingFields noteMaxLength={FIELD_LIMITS.tastingNote} onChange={setBrewTasting} value={brewTasting} />
+                <Field label="Flavour notes" optional><textarea defaultValue={editingBrew?.comments ?? ''} maxLength={FIELD_LIMITS.longText} name="comments" placeholder="What stood out in this cup?" rows={4} /></Field>
                 <div aria-labelledby="brew-descriptors-label" className="field field-optional" role="group">
-                  <span className="field-label" id="brew-descriptors-label">SCA descriptors <span className="field-hint">Choose all that apply</span></span>
-                  <TastingWheel onChange={setBrewNotes} selected={brewNotes} />
+                  <span className="field-label" id="brew-descriptors-label">Flavours <span className="field-hint">Stop at any level</span></span>
+                  <FlavourPicker key={editingBrew?.id ?? 'new'} onChange={setBrewNotes} selected={brewNotes} />
                 </div>
-                <Field label="Notes" optional><textarea defaultValue={editingBrew?.comments ?? ''} maxLength={FIELD_LIMITS.longText} name="comments" placeholder="What stood out in this cup?" rows={4} /></Field>
-                <fieldset className="rating-field field-optional">
-                  <legend className="field-label">Rating <span className="field-hint">Optional</span></legend>
-                  <div className="rating-stars">
-                    {[1, 2, 3, 4, 5].map((rating) => (
-                      <label className={`rating-star${rating <= brewRating ? ' is-selected' : ''}`} key={rating}>
-                        <input
-                          aria-label={`${rating} star${rating === 1 ? '' : 's'}`}
-                          checked={brewRating === rating}
-                          name="rating"
-                          onChange={() => setBrewRating(rating)}
-                          type="radio"
-                          value={rating}
-                        />
-                        <Star aria-hidden="true" fill={rating <= brewRating ? 'currentColor' : 'none'} size={21} />
-                      </label>
-                    ))}
-                    {brewRating > 0 && <button className="text-button" onClick={() => setBrewRating(0)} type="button">Clear rating</button>}
-                  </div>
-                </fieldset>
+                <Field label="Overall score" optional unit="out of 10"><input defaultValue={editingBrew ? getBrewScore(editingBrew) ?? '' : ''} inputMode="decimal" max="10" min="0" name="score" placeholder="e.g. 7.5" step="0.5" type="number" /></Field>
                 <Field label="Next time, I’ll..." optional><input defaultValue={editingBrew?.nextSteps ?? ''} maxLength={FIELD_LIMITS.longText} name="nextSteps" placeholder="Try a finer grind..." /></Field>
               </section>
               <FormActions onCancel={closeModal} submitLabel={editingBrew ? 'Save changes' : 'Save brew'} />
@@ -2224,14 +2128,28 @@ function BrewDetails({
   onOpenRecipe: () => void
   onOpenProfile: () => void
 }) {
+  const score = getBrewScore(brew)
   return (
     <div className="brew-detail">
-      <div className="brew-detail-rating"><span>Rating</span>{brew.rating ? <><Star size={16} fill="currentColor" /> {brew.rating} / 5</> : 'Not rated'}</div>
+      <div className="brew-detail-score">
+        <span>Overall score</span>
+        <strong>{score ?? '—'}<small> / 10</small></strong>
+      </div>
       <section className="brew-detail-section">
-        <div className="eyebrow">FLAVOUR & TASTING NOTES</div>
-        <div className="bean-tasting-notes">{brew.notes.length ? brew.notes.map((note) => <span key={note}>{tastingNoteLabel(note)}</span>) : <span className="muted">No tasting notes saved.</span>}</div>
-        {brew.comments && <p className="brew-comment">“{brew.comments}”</p>}
-        {brew.nextSteps && <div className="next-step"><strong>Next time</strong><span>{brew.nextSteps}</span></div>}
+        <h3 className="brew-detail-heading">Tasting</h3>
+        <TastingSummary tasting={brew.tasting ?? {}} />
+      </section>
+      <section className="brew-detail-section">
+        <h3 className="brew-detail-heading">Flavours</h3>
+        {brew.notes.length
+          ? <div className="bean-tasting-notes">{brew.notes.map((note) => <span key={note}>{tastingNoteLabel(note)}</span>)}</div>
+          : <p>—</p>}
+        <dl className="brew-written">
+          <dt>Flavour notes</dt>
+          <dd>{brew.comments || '—'}</dd>
+          <dt>Next time</dt>
+          <dd>{brew.nextSteps || '—'}</dd>
+        </dl>
       </section>
       <section className="brew-detail-section">
         <div className="eyebrow">COFFEE & WATER</div>

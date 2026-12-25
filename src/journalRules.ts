@@ -1,4 +1,4 @@
-import type { Brew, CoffeeBean, EquipmentItem, EquipmentProfile, TemperatureUnit } from './model'
+import { TASTING_ATTRIBUTES, type Brew, type CoffeeBean, type EquipmentItem, type EquipmentProfile, type Tasting, type TemperatureUnit } from './model'
 
 export function getFormText(form: Pick<FormData, 'get'>, name: string): string {
   return String(form.get(name) ?? '').trim()
@@ -195,4 +195,23 @@ export function getDefaultBeanId({
 
 export function toggleTastingNote(selected: readonly string[], note: string): string[] {
   return selected.includes(note) ? selected.filter((item) => item !== note) : [...selected, note]
+}
+
+export function getBrewScore(brew: Pick<Brew, 'score' | 'rating'>): number | undefined {
+  return brew.score ?? (brew.rating > 0 ? brew.rating * 2 : undefined)
+}
+
+export function cleanTasting(tasting: Tasting): Tasting | undefined {
+  const cleaned: Tasting = {}
+  for (const { key } of TASTING_ATTRIBUTES) {
+    const { intensity, quality, note } = tasting[key] ?? {}
+    const trimmed = note?.trim()
+    if (intensity === undefined && quality === undefined && !trimmed) continue
+    cleaned[key] = {
+      ...(intensity !== undefined && { intensity }),
+      ...(quality !== undefined && { quality }),
+      ...(trimmed && { note: trimmed }),
+    }
+  }
+  return Object.keys(cleaned).length ? cleaned : undefined
 }

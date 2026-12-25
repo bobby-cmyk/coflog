@@ -300,14 +300,6 @@ h1, h2, h3, p { margin-top: 0; }
 .tag-input-chips { display: flex; flex-wrap: wrap; gap: 5px; }
 .tag-input-chip { display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border: 1px solid #e5e9e1; border-radius: 5px; color: #65715e; background: #f3f5f0; font-size: 9px; }
 .tag-input-chip button { display: grid; width: 16px; height: 16px; place-items: center; padding: 0; border: 0; color: #768170; background: transparent; font-size: 13px; line-height: 1; }
-.rating-field { min-width: 0; margin: 0; padding: 0; border: 0; }
-.rating-field legend { margin-bottom: 6px; }
-.rating-field .field-hint { margin-left: 2px; }
-.rating-stars { display: flex; min-height: 36px; align-items: center; gap: 4px; }
-.rating-stars .text-button { margin-left: 5px; }
-.rating-star { position: relative; display: grid; min-width: 30px; min-height: 30px; place-items: center; color: #b98542; cursor: pointer; }
-.rating-star input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.rating-star:focus-within { outline: 2px solid #aab9a3; outline-offset: 1px; border-radius: 4px; }
 .field-hint { color: #a2a69d; font-size: 8px; font-weight: 400; }
 .field-unit { margin-left: auto; color: #a0a49a; font-size: 8px; font-weight: 400; }
 .field input, .field select, .field textarea { width: 100%; min-width: 0; min-height: 36px; padding: 8px 10px; border: 1px solid #e5e7df; border-radius: 6px; outline: 0; color: #51594d; background: #fff; font-size: 10px; }
@@ -321,17 +313,6 @@ h1, h2, h3, p { margin-top: 0; }
 .ratio-preview span { color: #9aa195; font-size: 7px; font-weight: 700; letter-spacing: .9px; }
 .ratio-preview strong { color: #596953; font-family: var(--serif); font-size: 15px; font-weight: 400; }
 .ratio-preview small { margin-left: auto; color: #a0a59a; font-size: 8px; }
-.wheel-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 8px; padding: 11px; border: 1px solid #e9ebe5; border-radius: 7px; background: #fff; }
-.wheel-group { min-width: 0; }
-.wheel-group:not(.wheel-group-main-tastes) { padding: 8px; border: 1px solid color-mix(in srgb, var(--note-color) 28%, #e9ebe5); border-radius: 6px; background: color-mix(in srgb, var(--note-color) 4%, white); }
-.wheel-group-main-tastes { grid-column: 1 / -1; padding-bottom: 9px; border-bottom: 1px solid #e9ebe5; }
-.wheel-category { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; color: #697264; font-size: 8px; font-weight: 600; }
-.wheel-dot { width: 7px; height: 7px; border-radius: 50%; }
-.wheel-notes { display: flex; flex-wrap: wrap; gap: 4px; }
-.note-chip { display: inline-flex; align-items: center; gap: 3px; min-height: 23px; padding: 3px 6px; border: 1px solid color-mix(in srgb, var(--note-color) 45%, white); border-radius: 5px; color: #81877d; background: color-mix(in srgb, var(--note-color) 8%, white); font-size: 8px; }
-.note-chip::before { width: 5px; height: 5px; border-radius: 50%; background-color: var(--note-color); content: ''; }
-.note-chip:hover { border-color: var(--note-color); }
-.note-chip.selected { border-color: var(--note-color); color: #454d42; background: color-mix(in srgb, var(--note-color) 35%, white); }
 .form-hint { margin: -2px 0 0; color: #999e94; font-size: 9px; line-height: 1.5; }
 .bag-weight-warning { color: #805b14; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; padding-top: 12px; border-top: 1px solid #eceee7; }
@@ -351,8 +332,6 @@ h1, h2, h3, p { margin-top: 0; }
 .settings-note { display: flex; align-items: flex-start; gap: 10px; padding: 11px; border-radius: 7px; color: #677661; background: #f0f3ed; }
 .settings-note p { margin: 0; color: #7d8778; font-size: 9px; line-height: 1.55; }
 .brew-detail { display: grid; gap: 15px; }
-.brew-detail-rating { display: flex; align-items: center; gap: 6px; color: #b98542; font-size: 11px; font-weight: 600; }
-.brew-detail-rating > span { color: #737c6e; font-weight: 500; }
 .brew-detail-section { padding-top: 13px; border-top: 1px solid #eceee7; }
 .brew-detail-section h3 { margin: 5px 0 3px; color: #485444; font-family: var(--serif); font-size: 18px; font-weight: 400; }
 .brew-detail-section > p { margin: 0; color: #8d9389; font-size: 9px; line-height: 1.5; }
@@ -360,11 +339,6 @@ h1, h2, h3, p { margin-top: 0; }
 .brew-related-link:focus-visible { border-radius: 3px; outline: 2px solid #aebda5; outline-offset: 2px; }
 .brew-parameter-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px 15px; margin-top: 12px; }
 .brew-source-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 18px; margin-top: 12px; }
-.brew-comment { margin: 12px 0 0; color: #747d70; font-family: var(--serif); font-size: 13px; font-style: italic; }
-.brew-detail-section > .brew-comment { margin-top: 16px; }
-.next-step { display: grid; gap: 3px; margin-top: 12px; padding: 10px; border-radius: 6px; background: #f2f5ef; }
-.next-step strong { color: #63715d; font-size: 8px; }
-.next-step span { color: #7e8779; font-size: 9px; }
 .export-full-button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 35px; border: 1px solid #e5e8e0; border-radius: 6px; color: #677360; background: #fff; font-size: 9px; }
 .export-full-button:hover { background: #f2f5ef; }
 .toast { position: fixed; z-index: 80; right: 24px; bottom: 22px; display: flex; align-items: center; gap: 8px; padding: 11px 14px; border: 1px solid #435543; border-radius: 8px; color: #fff; background: #465847; box-shadow: 0 10px 28px rgba(38,48,37,.2); font-size: 10px; animation: toast-in .18s ease-out; }
@@ -457,8 +431,6 @@ h1, h2, h3, p { margin-top: 0; }
   .form-grid { gap: 11px; }
   .form-row { gap: 9px; }
   .field input, .field select, .field textarea { min-height: 44px; font-size: 16px; }
-  .wheel-groups { gap: 9px 6px; padding: 9px; }
-  .note-chip { min-height: 24px; padding: 3px 5px; font-size: 7px; }
   .brew-form textarea[name="comments"] { min-height: 120px; }
   .form-actions { position: sticky; bottom: -17px; padding: 10px 0 calc(0px + env(safe-area-inset-bottom)); background: #fbfbf8; }
   .toast { right: 12px; bottom: calc(72px + env(safe-area-inset-bottom)); left: 12px; justify-content: center; }
@@ -477,7 +449,6 @@ h1, h2, h3, p { margin-top: 0; }
   .page-title-row { flex-direction: column; }
   .page-title-row .button { align-self: flex-start; }
   .two-col { grid-template-columns: 1fr; }
-  .wheel-groups { grid-template-columns: 1fr; }
 }
 
 .auth-page { display: grid; min-height: 100vh; place-items: center; padding: 24px; background: #f7f7f3; }
@@ -605,8 +576,6 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   color: #111;
   background: #fff;
 }
-.note-chip { border: 1px solid #111; color: #111; background: #fff; }
-.note-chip.selected { color: #fff; background: #111; }
 .coffee-grid, .recipe-grid, .gear-inventory-grid { gap: 12px; }
 .water-panel, .setup-panel, .profile-section, .bag-brews-panel { border-color: #bbb; background: #fff; }
 .field input, .field select, .field textarea, .search-field {
@@ -639,8 +608,8 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 .mobile-nav { border-top: 1px solid #111; background: #fff; }
 .mobile-nav .nav-item { border: 0; color: #111; background: #fff; }
 .mobile-nav .nav-item.active { color: #111 !important; background: #fff !important; text-decoration: underline; text-underline-offset: 5px; }
-.nav-item svg, .button svg, .export-button svg, .round-link svg, .coffee-badge svg, .back-link svg, .brew-rating svg, .brew-detail-rating svg,
-.toast svg, .setup-icon svg, .recipe-requirement svg, .profile-requirement svg, .settings-note svg, .note-chip svg {
+.nav-item svg, .button svg, .export-button svg, .round-link svg, .coffee-badge svg, .back-link svg, .brew-rating svg,
+.toast svg, .setup-icon svg, .recipe-requirement svg, .profile-requirement svg, .settings-note svg {
   display: none !important;
 }
 .modal-close { min-width: 34px; padding: 0; font-size: 20px; }
@@ -656,7 +625,6 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 .modal-backdrop { background: rgba(0, 0, 0, .35) !important; }
 .modal, .modal-body, .coffee-card, .panel, .bean-detail-card, .auth-card, .mobile-nav, .topbar, .sidebar { background-color: #fff !important; background-image: none !important; }
 .button-dark, .nav-item.active, .toast { color: #fff !important; background-color: #111 !important; }
-.note-chip.selected { border-color: var(--note-color); color: #111 !important; background-color: color-mix(in srgb, var(--note-color) 35%, white) !important; }
 .app-shell *, .auth-page * { color: #111 !important; background-image: none !important; }
 .button-dark, .nav-item.active, .toast, .toast * { color: #fff !important; }
 
@@ -1078,17 +1046,13 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   .bean-detail-item > span { font-size: 11px; }
   .bean-detail-item > strong { font-size: 13px; }
   .bean-remarks > span { font-size: 10px; }
-  .bean-remarks p, .brew-comment { font-size: 15px; }
+  .bean-remarks p { font-size: 15px; }
   .field-label { font-size: 13px; }
   .field-unit, .field-hint { font-size: 12px; }
   .form-hint { font-size: 13px; }
   .field input, .field select, .field textarea { min-height: 46px; font-size: 16px; }
   .field input[type="date"] { -webkit-appearance: none; appearance: none; }
-  .note-chip { min-height: 32px; padding: 5px 8px; font-size: 11px; }
-  .wheel-category { font-size: 11px; }
   .tag-input-chip { font-size: 12px; }
-  .rating-star { min-width: 40px; min-height: 40px; }
-  .rating-stars { min-height: 44px; }
   .modal-header h2 { font-size: 22px; }
   .modal-header p { font-size: 13px; }
   .setup-callout strong, .setup-row strong { font-size: 13px; }
@@ -1112,9 +1076,6 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   .record-detail-section > p, .brew-detail-section > p { font-size: 13px; }
   .record-detail-section .eyebrow { font-size: 10px; }
   .brew-detail-section h3 { font-size: 20px; }
-  .brew-detail-rating { font-size: 13px; }
-  .next-step strong { font-size: 10px; }
-  .next-step span { font-size: 12px; }
   .settings-section > h3 { font-size: 16px; }
   .settings-account-email > span, .settings-data > p,
   .settings-danger > p, .settings-community p, .settings-note p { font-size: 13px; }
@@ -1136,3 +1097,53 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
   .text-button { font-size: 14px; }
   .import-summary span { font-size: 12px; }
 }
+
+.full-tasting { min-width: 0; border: 1px solid #bbb; border-radius: 7px; padding: 0 11px; }
+.full-tasting summary { padding: 12px 0; font-size: 11px; font-weight: 600; cursor: pointer; }
+.full-tasting summary .field-hint { margin-left: 6px; }
+.tasting-attribute { display: grid; gap: 7px; padding: 11px 0; border-top: 1px solid #dedede; }
+.tasting-attribute-heading { display: flex; align-items: baseline; gap: 7px; font-size: 11px; }
+.tasting-attribute-heading .text-button { margin-left: auto; }
+.tasting-scale { display: grid; grid-template-columns: 60px repeat(5, minmax(0, 1fr)); align-items: center; gap: 5px; font-size: 10px; }
+.tasting-scale button { min-height: 36px; border: 1px solid #bbb; border-radius: 6px; color: #111; background: #fff; cursor: pointer; }
+.tasting-scale button[aria-pressed="true"] { border-color: #111; color: #fff; background: #111; }
+@media (max-width: 760px) { .tasting-scale button { min-height: 44px; } }
+
+.flavour-picker { display: grid; min-width: 0; gap: 10px; }
+.flavour-selected { display: flex; flex-wrap: wrap; gap: 6px; }
+.flavour-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; padding: 4px 10px; border: 1px solid #111; border-radius: 16px; color: #fff; background: #111; font-size: 11px; cursor: pointer; }
+.flavour-list { border: 1px solid #bbb; border-radius: 7px; overflow: hidden; }
+.flavour-list > div + div { border-top: 1px solid #dedede; }
+.flavour-row { display: flex; width: 100%; min-height: 40px; align-items: center; gap: 8px; padding: 6px 11px; border: 0; color: #111; background: #fff; font-size: 11px; text-align: left; cursor: pointer; }
+.flavour-row > span:not(.flavour-dot, .flavour-count, .flavour-mark) { flex: 1; min-width: 0; }
+.flavour-row[aria-expanded="true"], .flavour-choice[aria-pressed="true"] { font-weight: 700; }
+.flavour-dot { width: 9px; height: 9px; flex: none; border-radius: 50%; }
+.flavour-count { color: #555; font-size: 10px; font-weight: 400; }
+.flavour-mark { display: grid; width: 18px; height: 18px; flex: none; place-items: center; border: 1px solid #777; border-radius: 50%; }
+.flavour-choice[aria-pressed="true"] .flavour-mark { border-color: #111; color: #fff; background: #111; }
+.flavour-children { margin-left: 16px; border-left: 1px solid #dedede; }
+@media (max-width: 760px) { .flavour-row { min-height: 44px; } }
+
+/* The theme forces near-black text across .app-shell, so white-on-black states must override it. */
+.tasting-scale button[aria-pressed="true"],
+.flavour-chip, .flavour-chip *,
+.flavour-choice[aria-pressed="true"] .flavour-mark, .flavour-choice[aria-pressed="true"] .flavour-mark * { color: #fff !important; }
+
+.brew-detail-score { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 12px; font-weight: 600; }
+.brew-detail-score strong { font-size: 28px; font-variant-numeric: tabular-nums; }
+.brew-detail-score small { font-size: 12px; font-weight: 400; }
+.tasting-table { width: 100%; margin-top: 6px; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.tasting-table th, .tasting-table td { padding: 7px 0; text-align: right; }
+.tasting-table thead th { padding-top: 0; font-size: 10px; font-weight: 400; }
+.tasting-table th:first-child { text-align: left; }
+.tasting-table th:not(:first-child) { width: 28%; }
+.tasting-table tbody { border-top: 1px solid #dedede; }
+.tasting-table .tasting-table-note { padding-top: 0; text-align: left; overflow-wrap: anywhere; white-space: pre-wrap; }
+.brew-written { display: grid; gap: 4px; margin: 14px 0 0; font-size: 12px; }
+.brew-written dt { font-size: 10px; font-weight: 600; }
+.brew-written dd { margin: 0 0 8px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.brew-detail-section h3.brew-detail-heading { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+.tasting-attribute-heading { align-items: center; }
+.tasting-attribute-heading .text-button { min-width: 64px; min-height: 32px; text-align: right; }
+@media (max-width: 760px) { .tasting-attribute-heading .text-button { min-height: 44px; } }

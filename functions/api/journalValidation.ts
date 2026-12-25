@@ -1,3 +1,4 @@
+import { TASTING_ATTRIBUTES } from '../../src/model'
 import type { AppData, Brew, CoffeeBean, EquipmentItem, EquipmentProfile, Recipe, WaterProduct } from '../../src/model'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -70,6 +71,26 @@ function isEquipmentProfile(value: unknown): value is EquipmentProfile {
     isOptionalString(value.addedAt)
 }
 
+function isOptionalLevel(value: unknown) {
+  return value === undefined || (Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 5)
+}
+
+function isOptionalScore(value: unknown) {
+  return value === undefined || (isFiniteNumber(value) && value >= 0 && value <= 10 && Number.isInteger(value * 2))
+}
+
+function isOptionalTasting(value: unknown) {
+  if (value === undefined) return true
+  if (!isRecord(value)) return false
+  return TASTING_ATTRIBUTES.every(({ key }) => {
+    const attribute = value[key]
+    return attribute === undefined || (isRecord(attribute) &&
+      isOptionalLevel(attribute.intensity) &&
+      isOptionalLevel(attribute.quality) &&
+      isOptionalString(attribute.note))
+  })
+}
+
 function isBrew(value: unknown): value is Brew {
   return isRecord(value) &&
     hasStringFields(value, ['id', 'brewedAt', 'beanId', 'waterId', 'recipeId', 'profileId', 'comments', 'nextSteps']) &&
@@ -79,7 +100,9 @@ function isBrew(value: unknown): value is Brew {
     (value.drawdownSeconds === null || isFiniteNumber(value.drawdownSeconds)) &&
     (value.grindSize === null || isFiniteNumber(value.grindSize)) &&
     isFiniteNumber(value.rating) &&
-    isStringArray(value.notes)
+    isStringArray(value.notes) &&
+    isOptionalScore(value.score) &&
+    isOptionalTasting(value.tasting)
 }
 
 export function isAppData(value: unknown): value is AppData {
