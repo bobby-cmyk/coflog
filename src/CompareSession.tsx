@@ -23,7 +23,6 @@ type CupTasting = {
   notes: string[]
   comments: string
   score: string
-  nextSteps: string
   drawdownMinutes: string
   drawdownSeconds: string
 }
@@ -39,13 +38,15 @@ type Session = {
   /** Cup B follows cup A except where it has been changed. */
   changes: Partial<CupSettings>
   cups: Record<CupKey, CupTasting>
+  /** One takeaway for the whole comparison. */
+  nextSteps?: string
   sourceBrewId?: string
 }
 
 export type CompareStart = { beanId?: string }
 
 function emptyCup(): CupTasting {
-  return { tasting: {}, notes: [], comments: '', score: '', nextSteps: '', drawdownMinutes: '', drawdownSeconds: '' }
+  return { tasting: {}, notes: [], comments: '', score: '', drawdownMinutes: '', drawdownSeconds: '' }
 }
 
 function today() {
@@ -205,6 +206,8 @@ export function CompareSession({
     }
     const source = data.brews.find((brew) => brew.id === session.sourceBrewId)
     const brewedAt = session.brewedAt ?? today()
+    // The takeaway is saved on the preferred cup, or cup A when neither scored higher.
+    const takeawayCup: CupKey = Number(session.cups.b.score || -1) > Number(session.cups.a.score || -1) ? 'b' : 'a'
     const toBrew = (cup: CupKey): Brew => {
       const { beanId, recipeId, waterId, profileId, grindSize, temperature, beansG, waterG } = settings[cup]
       const result = session.cups[cup]
@@ -227,7 +230,7 @@ export function CompareSession({
         rating: 0,
         score: result.score === '' ? undefined : Number(result.score),
         tasting: cleanTasting(result.tasting),
-        nextSteps: result.nextSteps.trim(),
+        nextSteps: cup === takeawayCup ? (session.nextSteps ?? '').trim() : '',
       }
     }
     const brews: [Brew, Brew] = [toBrew('a'), toBrew('b')]
@@ -284,12 +287,10 @@ export function CompareSession({
                       {number(cup, 'temperature', `Temperature °${data.temperatureUnit}`, data.temperatureUnit === 'F' ? { min: 32, max: 212, step: 1 } : { min: 0, max: 100, step: 0.1 })}
                       {number(cup, 'beansG', 'Coffee dose (g)', { min: 0.1, max: 2000, step: 0.1 })}
                       {number(cup, 'waterG', 'Water (g)', { min: 1, max: 20000, step: 1 })}
+                      <label className="field"><span className="field-label">Drawdown min</span><input inputMode="numeric" max="10080" min="0" onChange={(event) => updateCup(cup, { drawdownMinutes: event.target.value })} step="1" type="number" value={session.cups[cup].drawdownMinutes} /></label>
+                      <label className="field"><span className="field-label">Drawdown sec</span><input inputMode="numeric" max="59" min="0" onChange={(event) => updateCup(cup, { drawdownSeconds: event.target.value })} step="1" type="number" value={session.cups[cup].drawdownSeconds} /></label>
                     </div>
                   </details>
-                  <div className="compare-settings">
-                    <label className="field"><span className="field-label">Drawdown min</span><input inputMode="numeric" max="10080" min="0" onChange={(event) => updateCup(cup, { drawdownMinutes: event.target.value })} step="1" type="number" value={session.cups[cup].drawdownMinutes} /></label>
-                    <label className="field"><span className="field-label">Drawdown sec</span><input inputMode="numeric" max="59" min="0" onChange={(event) => updateCup(cup, { drawdownSeconds: event.target.value })} step="1" type="number" value={session.cups[cup].drawdownSeconds} /></label>
-                  </div>
                 </fieldset>
               ))}
               {dialIn && differences.length > 1 && <p className="compare-note">You changed {differences.length} things, so you won’t know which one made the difference.</p>}
@@ -361,11 +362,11 @@ export function CompareSession({
                   <label className="field"><span className="field-label">Overall score out of 10</span>
                     <input inputMode="decimal" max="10" min="0" onChange={(event) => updateCup(cup, { score: event.target.value })} step="0.5" type="number" value={session.cups[cup].score} />
                   </label>
-                  <label className="field"><span className="field-label">Next time, I’ll...</span>
-                    <input maxLength={5000} onChange={(event) => updateCup(cup, { nextSteps: event.target.value })} value={session.cups[cup].nextSteps} />
-                  </label>
                 </fieldset>
               ))}
+              <label className="field"><span className="field-label">Next time, I’ll...</span>
+                <input maxLength={5000} onChange={(event) => setSession((current) => ({ ...current, nextSteps: event.target.value }))} value={session.nextSteps ?? ''} />
+              </label>
             </form>
           )}
 

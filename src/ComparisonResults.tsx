@@ -67,6 +67,7 @@ export function ComparisonResults({ data, comparison }: { data: AppData; compari
         ))}
       </div>
       {verdict && <p><strong>{verdict}</strong></p>}
+      {cups.map(({ label, brew }) => brew.nextSteps && <p key={label}>Next time: {brew.nextSteps}</p>)}
       {(a.drawdownSeconds !== null || b.drawdownSeconds !== null) && <p>Drawdown: {formatDrawdown(a.drawdownSeconds) || '—'} → {formatDrawdown(b.drawdownSeconds) || '—'}</p>}
       {changed.length > 0 && (
         <section>
@@ -90,7 +91,6 @@ export function ComparisonResults({ data, comparison }: { data: AppData; compari
             <p>You: {brew.notes.map(tastingNoteLabel).join(', ') || '—'}</p>
             {!dialIn && <p>Roaster: {bean(brew)?.notes.join(', ') || '—'}</p>}
             {brew.comments && <p>{brew.comments}</p>}
-            {brew.nextSteps && <p>Next time: {brew.nextSteps}</p>}
           </div>
         ))}
       </section>
