@@ -71,6 +71,12 @@ function isEquipmentProfile(value: unknown): value is EquipmentProfile {
     isOptionalString(value.addedAt)
 }
 
+function isComparison(value: unknown) {
+  return isRecord(value) &&
+    hasStringFields(value, ['id', 'createdAt']) &&
+    isStringArray(value.brewIds) && value.brewIds.length === 2
+}
+
 function isOptionalLevel(value: unknown) {
   return value === undefined || (Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 5)
 }
@@ -123,6 +129,7 @@ export function isAppData(value: unknown): value is AppData {
     value.profiles.every(isEquipmentProfile) &&
     Array.isArray(value.brews) &&
     value.brews.every(isBrew) &&
+    (value.comparisons === undefined || (Array.isArray(value.comparisons) && value.comparisons.every(isComparison))) &&
     ['lastUsedRecipeId', 'lastUsedProfileId', 'lastUsedBeanId', 'lastUsedWaterId'].every(
       (key) => typeof value[key] === 'string',
     )

@@ -95,6 +95,15 @@ export type Brew = {
   nextSteps: string
 }
 
+export type CupKey = 'a' | 'b'
+
+export type Comparison = {
+  id: string
+  createdAt: string
+  /** Cup A, then cup B. */
+  brewIds: [string, string]
+}
+
 export type TemperatureUnit = 'C' | 'F'
 
 export type AppData = {
@@ -106,6 +115,7 @@ export type AppData = {
   equipment: EquipmentItem[]
   profiles: EquipmentProfile[]
   brews: Brew[]
+  comparisons: Comparison[]
   lastUsedRecipeId: string
   lastUsedProfileId: string
   lastUsedBeanId: string
@@ -122,6 +132,7 @@ export function initialData(): AppData {
     equipment: [],
     profiles: [],
     brews: [],
+    comparisons: [],
     lastUsedRecipeId: '',
     lastUsedProfileId: '',
     lastUsedBeanId: '',

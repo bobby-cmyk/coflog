@@ -69,4 +69,5 @@ The current free tiers should cover a small personal journal: Cloudflare D1's Wo
 - Brew doses cannot exceed the bag's remaining coffee; editing a brew also makes its original dose available.
 - Track dose, water, temperature, drawdown, grind setting, flavours, flavour notes, an overall score out of 10 (steps of 0.5), and next steps. An expandable full tasting adds intensity and quality (1–5) and a note for fragrance, aroma, acidity, sweetness, body, and finish. All tasting fields are optional and can be added later.
 - Brews rated on the earlier five-star scale show that rating doubled. After deploying, reload open tabs so an older version does not drop tasting detail when editing a brew.
+- Compare two cups side by side, either two coffees or one coffee with tweaked settings. A guided tasting goes attribute by attribute, saves each cup as a normal brew, and shows the differences. An unfinished comparison is kept in the browser.
 - Export the journal as a ZIP containing related CSV files.

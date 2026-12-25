@@ -49,9 +49,12 @@ import {
   trimTags,
 } from './journalRules'
 import { TastingFields, TastingSummary } from './TastingFields'
+import { CompareSession, type CompareStart } from './CompareSession'
+import { ComparisonResults } from './ComparisonResults'
+import { compareDraftKey, findComparisonForBrew } from './compare'
 import { FlavourPicker } from './FlavourPicker'
 import { normalizeTastingNote, tastingNoteLabel } from './flavourWheel'
-import { TASTING_ATTRIBUTES, type Tasting } from './model'
+import { TASTING_ATTRIBUTES, type Tasting, type Comparison } from './model'
 import './App.css'
 
 type Section = 'coffee' | 'water' | 'recipes' | 'equipment'
@@ -448,6 +451,8 @@ function JournalApp({
   const [selectedEquipmentKind, setSelectedEquipmentKind] = useState<EquipmentKind>('Grinder')
   const [brewNotes, setBrewNotes] = useState<string[]>([])
   const [brewTasting, setBrewTasting] = useState<Tasting>({})
+  const [compareStart, setCompareStart] = useState<CompareStart | null>(null)
+  const [viewComparisonId, setViewComparisonId] = useState<string | null>(null)
   const [toast, setToast] = useState('')
   const [brewDose, setBrewDose] = useState(15)
   const [brewWater, setBrewWater] = useState(250)
@@ -717,7 +722,7 @@ function JournalApp({
   }, [toast])
 
   useEffect(() => {
-    if (!modal && !viewBrewId && !viewRecord) return
+    if (!modal && !viewBrewId && !viewRecord && !viewComparisonId && !compareStart) return
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setModal(null)
@@ -725,11 +730,13 @@ function JournalApp({
         setViewBrewId(null)
         setViewRecord(null)
         setReturnToBrewId(null)
+        setViewComparisonId(null)
+        setCompareStart(null)
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [modal, viewBrewId, viewRecord])
+  }, [modal, viewBrewId, viewRecord, viewComparisonId, compareStart])
 
   const beansById = useMemo(() => new Map(data.beans.map((bean) => [bean.id, bean])), [data.beans])
   const sortedBeans = useMemo(() => sortBeansByFinished(data.beans), [data.beans])
@@ -968,6 +975,40 @@ function JournalApp({
     }
     setSelectedBeanId(linkedBeanId)
     openModal('brew')
+  }
+
+  const openCompare = (start: CompareStart) => {
+    if (!data.beans.some((bean) => !bean.finished)) {
+      setToast('Add an active coffee bag before comparing.')
+      return
+    }
+    if (!data.waters.length || !data.recipes.length || !usableProfiles.length) {
+      setToast('Add water, a recipe, and a gear profile with active gear before comparing.')
+      return
+    }
+    setCompareStart(start)
+  }
+
+  const saveComparison = (brews: [Brew, Brew], comparison: Comparison) => {
+    // The preferred cup goes first so the next brew starts from its settings.
+    const ordered = (getBrewScore(brews[1]) ?? -1) > (getBrewScore(brews[0]) ?? -1) ? [brews[1], brews[0]] : brews
+    setData((current) => {
+      const allBrews = [...ordered, ...current.brews]
+      const latestBrew = getLatestBrew(allBrews)
+      return {
+        ...current,
+        beans: brews.reduce((beans, brew) => beans.map((bean) => reconcileBagAfterBrew(bean, undefined, brew)), current.beans),
+        brews: allBrews,
+        comparisons: [comparison, ...current.comparisons],
+        lastUsedRecipeId: latestBrew?.recipeId ?? '',
+        lastUsedProfileId: latestBrew?.profileId ?? '',
+        lastUsedBeanId: latestBrew?.beanId ?? '',
+        lastUsedWaterId: latestBrew?.waterId ?? '',
+      }
+    })
+    setCompareStart(null)
+    setViewComparisonId(comparison.id)
+    pushToast('Comparison saved to your journal')
   }
 
   const saveBean = (event: FormEvent<HTMLFormElement>) => {
@@ -1291,6 +1332,7 @@ function JournalApp({
         'gear.csv': { rows: data.equipment.map((item) => ({ ...item, type: equipmentItemLabel(item.type), retired: Boolean(item.retired) })), headers: ['id', 'type', 'name', 'price', 'purchasedAt', 'addedAt', 'retired'] },
         'gear-profiles.csv': { rows: data.profiles.map(({ id, name, equipmentIds, addedAt }) => ({ id, name, gearIds: equipmentIds, addedAt })), headers: ['id', 'name', 'gearIds', 'addedAt'] },
         'brews.csv': { rows: data.brews.map((brew) => ({ ...brew, score: getBrewScore(brew), ...Object.fromEntries(TASTING_ATTRIBUTES.flatMap(({ key }) => [[`${key}Intensity`, brew.tasting?.[key]?.intensity], [`${key}Quality`, brew.tasting?.[key]?.quality], [`${key}Note`, brew.tasting?.[key]?.note]])) })), headers: ['id', 'brewedAt', 'beanId', 'waterId', 'recipeId', 'profileId', 'beansG', 'waterG', 'temperatureC', 'drawdownSeconds', 'grindSize', 'notes', 'comments', 'score', ...TASTING_ATTRIBUTES.flatMap(({ key }) => [`${key}Intensity`, `${key}Quality`, `${key}Note`]), 'nextSteps'] },
+        'comparisons.csv': { rows: data.comparisons.map(({ id, createdAt, brewIds }) => ({ id, createdAt, brewA: brewIds[0], brewB: brewIds[1] })), headers: ['id', 'createdAt', 'brewA', 'brewB'] },
         'profile.csv': { rows: [{ currency: data.currency, temperatureUnit: data.temperatureUnit }], headers: ['currency', 'temperatureUnit'] },
       }
       for (const [fileName, dataset] of Object.entries(datasets)) zip.file(fileName, createCsv(dataset.rows, dataset.headers))
@@ -1339,7 +1381,8 @@ function JournalApp({
       setToast('This brew is no longer available.')
       return
     }
-    if (!window.confirm('Delete this brew from your journal?')) return
+    const compared = findComparisonForBrew(data.comparisons, data.brews, id)
+    if (!window.confirm(compared ? 'Delete this brew from your journal? Its comparison will be removed too.' : 'Delete this brew from your journal?')) return
     setData((current) => {
       const brews = current.brews.filter((currentBrew) => currentBrew.id !== id)
       const latestBrew = getLatestBrew(brews)
@@ -1347,6 +1390,7 @@ function JournalApp({
         ...current,
         beans: current.beans.map((bean) => reconcileBagAfterBrew(bean, brew, undefined)),
         brews,
+        comparisons: current.comparisons.filter((comparison) => !comparison.brewIds.includes(id)),
         lastUsedRecipeId: latestBrew?.recipeId ?? '',
         lastUsedProfileId: latestBrew?.profileId ?? '',
         lastUsedBeanId: latestBrew?.beanId ?? '',
@@ -1539,7 +1583,7 @@ function JournalApp({
         <article className="brew-row" key={brew.id}>
           <button aria-label={`View ${formatDate(brew.brewedAt)} brew details`} className="brew-row-main" onClick={() => openBrewDetails(brew.id)} type="button">
             <span className="brew-date">{formatDate(brew.brewedAt, { month: 'short', day: '2-digit' })}</span>
-            <span className="brew-note-preview">{brew.comments || 'No flavour notes'}</span>
+            <span className="brew-note-preview">{findComparisonForBrew(data.comparisons, data.brews, brew.id) && <span className="compared-label">Compared</span>}{brew.comments || 'No flavour notes'}</span>
             <span className="brew-rating"><span className="brew-rating-label">Score</span><Star size={14} fill="currentColor" /> {getBrewScore(brew)?.toFixed(1) ?? '—'}</span>
           </button>
         </article>
@@ -1635,7 +1679,7 @@ function JournalApp({
                   </div>
                 </section>
                 <section className="panel bag-brews-panel">
-                  <div className="panel-heading recent-heading"><h2>{selectedBeanBrews.length} {selectedBeanBrews.length === 1 ? 'brew' : 'brews'}</h2><button className="button button-dark" disabled={selectedBean.finished} onClick={() => openBrewForm(selectedBean.id)} title={selectedBean.finished ? 'Mark this bag active to log another brew' : undefined} type="button">Log brew</button></div>
+                  <div className="panel-heading recent-heading"><h2>{selectedBeanBrews.length} {selectedBeanBrews.length === 1 ? 'brew' : 'brews'}</h2><div className="heading-actions"><button className="button button-outline" disabled={selectedBean.finished} onClick={() => openCompare({ beanId: selectedBean.id })} type="button">Compare</button><button className="button button-dark" disabled={selectedBean.finished} onClick={() => openBrewForm(selectedBean.id)} title={selectedBean.finished ? 'Mark this bag active to log another brew' : undefined} type="button">Log brew</button></div></div>
                   {selectedBeanBrews.length ? <div className="brew-list">{renderBrewRows(selectedBeanBrews)}</div> : <EmptyState title="No brews yet" text="" />}
                 </section>
               </>
@@ -1685,7 +1729,7 @@ function JournalApp({
                     <p>Select your coffee bag below, then choose Log brew to record your first brew.{data.beans[0].finished && ' Mark the bag active first.'}</p>
                   </section>
                 )}
-                <PageTitle incomplete={!data.beans.length} title="Coffee bags" action={<button className="button button-dark" onClick={() => openModal('coffee')} type="button">Add bag</button>} />
+                <PageTitle incomplete={!data.beans.length} title="Coffee bags" action={<div className="heading-actions">{data.beans.length > 0 && <button className="button button-outline" onClick={() => openCompare({})} type="button">Compare</button>}<button className="button button-dark" onClick={() => openModal('coffee')} type="button">Add bag</button></div>} />
                 {data.beans.length ? <div className="coffee-grid">
                   {sortedBeans.map((bean) => <CoffeeCard bean={bean} key={bean.id} onOpen={() => openBeanDetails(bean.id)} brewCount={data.brews.filter((brew) => brew.beanId === bean.id).length} />)}
                 </div> : <div className="panel empty-panel bag-empty-panel"><EmptyState title="No coffee bags" text="Add a bag to start." /><button className="button button-dark" onClick={() => openModal('coffee')} type="button">Add bag</button></div>}
@@ -1767,6 +1811,14 @@ function JournalApp({
         <NavItem active={activeSection === 'equipment'} label="Gear" onClick={() => changeSection('equipment')} />
       </nav>
 
+      {compareStart && <CompareSession data={data} onClose={() => setCompareStart(null)} onSave={saveComparison} start={compareStart} userId={user.id} />}
+
+      {data.comparisons.filter((comparison) => comparison.id === viewComparisonId).map((comparison) => (
+        <ModalShell key={comparison.id} onClose={() => setViewComparisonId(null)} title="Comparison">
+          <ComparisonResults comparison={comparison} data={data} />
+        </ModalShell>
+      ))}
+
       {selectedBrew && (
         <ModalShell title={`Brew · ${formatDate(selectedBrew.brewedAt, { month: 'short', day: 'numeric', year: 'numeric' })}`} onClose={() => setViewBrewId(null)}>
           <div className="record-detail">
@@ -1780,6 +1832,7 @@ function JournalApp({
               temperatureUnit={data.temperatureUnit}
               water={watersById.get(selectedBrew.waterId)}
             />
+            {findComparisonForBrew(data.comparisons, data.brews, selectedBrew.id) && <button className="button button-outline" onClick={() => { setViewComparisonId(findComparisonForBrew(data.comparisons, data.brews, selectedBrew.id)?.id ?? null); setViewBrewId(null) }} type="button">View comparison</button>}
             <RecordDetailActions
               onDelete={() => deleteBrew(selectedBrew.id)}
               onEdit={() => openEditModal({ kind: 'brew', id: selectedBrew.id })}
@@ -2026,7 +2079,7 @@ function JournalApp({
               </section>
               <section aria-labelledby="settings-data-title" className="settings-section settings-data">
                 <h3 id="settings-data-title">Data</h3>
-                <p>Download your journal as CSV files in a ZIP. Includes coffee bags, brews, water, recipes, gear, gear profiles, and preferences.</p>
+                <p>Download your journal as CSV files in a ZIP. Includes coffee bags, brews, comparisons, water, recipes, gear, gear profiles, and preferences.</p>
                 <button className="button button-outline" disabled={deleteBusy} onClick={() => void exportData()} type="button">Export data</button>
               </section>
               <section aria-labelledby="settings-danger-title" className="settings-section settings-danger">
@@ -2731,6 +2784,7 @@ function App() {
         localStorage.removeItem(LOCAL_OWNER_KEY)
       }
       for (const draft of readDrafts(localStorage, userId)) localStorage.removeItem(draft.key)
+      localStorage.removeItem(compareDraftKey(userId))
     } catch (error) {
       console.error('Could not clear the local journal after account deletion.', error)
       notice = 'Your account was deleted, but this browser could not clear its saved local journal. Clear this site’s browser data to remove that copy.'

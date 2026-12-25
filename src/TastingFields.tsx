@@ -24,6 +24,29 @@ function writeOpenPreference(open: boolean) {
   }
 }
 
+export function RatingRow({
+  text,
+  label,
+  value,
+  onChange,
+}: {
+  text: string
+  label: string
+  value: number | undefined
+  onChange: (value: number | undefined) => void
+}) {
+  return (
+    <div className="tasting-scale">
+      <span>{text}</span>
+      {LEVELS.map((level) => (
+        <button aria-label={`${label} ${level} of 5`} aria-pressed={value === level} key={level} onClick={() => onChange(value === level ? undefined : level)} type="button">
+          {level}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 export function TastingFields({
   value,
   onChange,
@@ -60,22 +83,7 @@ export function TastingFields({
                 {openNotes.has(key) ? '− Hide note' : attribute.note ? 'Show note •' : '+ Note'}
               </button>
             </div>
-            {SCALES.map((scale) => (
-              <div className="tasting-scale" key={scale.key}>
-                <span>{scale.label}</span>
-                {LEVELS.map((level) => (
-                  <button
-                    aria-label={`${label} ${scale.key} ${level} of 5`}
-                    aria-pressed={attribute[scale.key] === level}
-                    key={level}
-                    onClick={() => update({ [scale.key]: attribute[scale.key] === level ? undefined : level })}
-                    type="button"
-                  >
-                    {level}
-                  </button>
-                ))}
-              </div>
-            ))}
+            {SCALES.map((scale) => <RatingRow key={scale.key} label={`${label} ${scale.key}`} onChange={(level) => update({ [scale.key]: level })} text={scale.label} value={attribute[scale.key]} />)}
             {openNotes.has(key) && <label className="field"><textarea aria-label={`${label} note`} maxLength={noteMaxLength} onChange={(event) => update({ note: event.target.value })} rows={2} value={attribute.note ?? ''} /></label>}
           </div>
         )

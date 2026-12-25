@@ -1147,3 +1147,40 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 .tasting-attribute-heading { align-items: center; }
 .tasting-attribute-heading .text-button { min-width: 64px; min-height: 32px; text-align: right; }
 @media (max-width: 760px) { .tasting-attribute-heading .text-button { min-height: 44px; } }
+
+.heading-actions { display: flex; gap: 8px; }
+.compared-label { margin-right: 6px; padding: 1px 5px; border: 1px solid #111; font-size: 9px; }
+.compare-screen { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: #fff; }
+.compare-header { display: grid; grid-template-columns: 56px 1fr 56px; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid #111; text-align: center; font-size: 11px; }
+.compare-header h2 { margin: 0; font-size: 17px; }
+.compare-scroll { flex: 1; overflow-y: auto; }
+.compare-column { display: flex; box-sizing: border-box; width: 100%; max-width: 520px; min-height: 100%; flex-direction: column; margin: 0 auto; padding: 14px 14px 0; font-size: 12px; }
+.compare-step { display: grid; min-width: 0; align-content: start; gap: 14px; padding-bottom: 14px; }
+.compare-step p { margin: 0; }
+.compare-cup { display: grid; min-width: 0; gap: 9px; margin: 0; padding: 11px; border: 1px solid #bbb; }
+.compare-cup legend { padding: 0 4px; font-weight: 700; overflow-wrap: anywhere; }
+.compare-cup summary { padding: 8px 0; cursor: pointer; }
+.compare-settings { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.compare-choice { display: flex; gap: 8px; }
+.compare-choice button[aria-pressed="true"] { color: #fff !important; background: #111; }
+.compare-note { margin: 0 0 12px; padding: 9px; border: 1px dashed #111; }
+.compare-screen .compare-error { border-style: solid; color: #b42318 !important; }
+.compare-actions { position: sticky; bottom: 0; display: flex; gap: 8px; margin-top: auto; padding: 10px 0 calc(10px + env(safe-area-inset-bottom)); background: #fff; }
+.compare-actions .button { flex: 1; min-height: 44px; justify-content: center; }
+.comparison-results { display: grid; gap: 14px; font-size: 12px; }
+.comparison-results h3 { margin: 0 0 6px; font-size: 14px; }
+.comparison-results p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.comparison-results summary { padding: 10px 0; cursor: pointer; }
+.comparison-results th small { display: block; font-size: 10px; font-weight: 400; }
+.comparison-results .tasting-table th:not(:first-child) { width: 22%; }
+.comparison-scores { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.comparison-scores > div { display: grid; align-content: space-between; gap: 6px; padding: 10px; border: 1px solid #bbb; overflow-wrap: anywhere; }
+.comparison-scores strong { font-size: 26px; }
+.comparison-scores small { font-size: 11px; font-weight: 400; }
+.comparison-flavours { margin-bottom: 10px; }
+.compare-choice button { flex: 1; min-height: 46px; border: 1px solid #111; background: #fff; font-weight: 700; }
+.compare-key { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; font-weight: 700; overflow-wrap: anywhere; }
+.compare-screen .compare-verdict { min-height: 1.4em; font-weight: 700; }
+.compare-cup-note { display: grid; justify-items: start; gap: 6px; }
+.compare-cup-note .field { justify-self: stretch; }
+.compare-cup-note .text-button { min-height: 36px; }
