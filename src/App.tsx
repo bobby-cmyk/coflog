@@ -7,7 +7,6 @@ import {
   Funnel,
   Scale,
   Settings,
-  Star,
 } from 'lucide-react'
 import {
   initialData,
@@ -52,6 +51,7 @@ import { TastingFields, TastingSummary } from './TastingFields'
 import { CompareSession, type CompareStart } from './CompareSession'
 import { ComparisonResults } from './ComparisonResults'
 import { compareDraftKey, findComparisonForBrew } from './compare'
+import { getBrewChanges, getScoreChange } from './brewChanges'
 import { FlavourPicker } from './FlavourPicker'
 import { normalizeTastingNote, tastingNoteLabel } from './flavourWheel'
 import { TASTING_ATTRIBUTES, type Tasting, type Comparison } from './model'
@@ -1578,13 +1578,25 @@ function JournalApp({
   }
 
   const renderBrewRows = (items: Brew[]) => (
-    items.map((brew) => {
+    items.map((brew, index) => {
+      // Items are one bag's brews, newest first, so the next item is the brew before this one.
+      const previous = items[index + 1]
+      const changes = previous ? getBrewChanges(previous, brew, { recipes: recipesById, waters: watersById, profiles: profilesById, temperatureUnit: data.temperatureUnit }) : []
+      const scoreChange = previous ? getScoreChange(previous, brew) : undefined
+      const summaryId = `brew-summary-${brew.id}`
       return (
         <article className="brew-row" key={brew.id}>
-          <button aria-label={`View ${formatDate(brew.brewedAt)} brew details`} className="brew-row-main" onClick={() => openBrewDetails(brew.id)} type="button">
+          <button aria-describedby={summaryId} aria-label={`View ${formatDate(brew.brewedAt)} brew details`} className="brew-row-main" onClick={() => openBrewDetails(brew.id)} type="button">
             <span className="brew-date">{formatDate(brew.brewedAt, { month: 'short', day: '2-digit' })}</span>
-            <span className="brew-note-preview">{findComparisonForBrew(data.comparisons, data.brews, brew.id) && <span className="compared-label">Compared</span>}{brew.comments || 'No flavour notes'}</span>
-            <span className="brew-rating"><span className="brew-rating-label">Score</span><Star size={14} fill="currentColor" /> {getBrewScore(brew)?.toFixed(1) ?? '—'}</span>
+            <span className="brew-summary" id={summaryId}>
+              <span className="brew-changes">{findComparisonForBrew(data.comparisons, data.brews, brew.id) && <span className="compared-label">Compared</span>}{!previous ? 'First brew' : changes.join(' · ') || 'Same settings'}</span>
+              <span className="brew-note-preview">{brew.comments || (brew.notes.length ? brew.notes.map(tastingNoteLabel).join(', ') : 'No flavour notes')}</span>
+              {brew.nextSteps && <span className="brew-next">Next time: {brew.nextSteps}</span>}
+            </span>
+            <span className="brew-rating">
+              <span><span className="brew-rating-label">Score</span> {getBrewScore(brew)?.toFixed(1) ?? '—'}</span>
+              {scoreChange !== undefined && <span className="brew-score-change">{scoreChange === 0 ? 'Same' : `${scoreChange > 0 ? '▲' : '▼'} ${Math.abs(scoreChange).toFixed(1)}`}</span>}
+            </span>
           </button>
         </article>
       )
