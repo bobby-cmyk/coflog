@@ -1589,7 +1589,7 @@ function JournalApp({
           <button aria-describedby={summaryId} aria-label={`View ${formatDate(brew.brewedAt)} brew details`} className="brew-row-main" onClick={() => openBrewDetails(brew.id)} type="button">
             <span className="brew-date">{formatDate(brew.brewedAt, { month: 'short', day: '2-digit' })}</span>
             <span className="brew-summary" id={summaryId}>
-              <span className="brew-changes">{findComparisonForBrew(data.comparisons, data.brews, brew.id) && <span className="compared-label">Compared</span>}{!previous ? 'First brew' : changes.join(' · ') || 'Same settings'}</span>
+              <span className="brew-changes">{findComparisonForBrew(data.comparisons, data.brews, brew.id) && <span className="compared-label">Compared</span>}{!previous ? <span>First brew</span> : changes.length ? changes.map((change) => <span key={change}>{change}</span>) : <span>Same settings</span>}</span>
               <span className="brew-note-preview">{brew.comments || (brew.notes.length ? brew.notes.map(tastingNoteLabel).join(', ') : 'No flavour notes')}</span>
               {brew.nextSteps && <span className="brew-next">Next time: {brew.nextSteps}</span>}
             </span>

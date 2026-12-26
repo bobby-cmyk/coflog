@@ -1189,7 +1189,7 @@ h1, h2, h3 { color: #111 !important; font-family: Arial, Helvetica, sans-serif !
 .brew-row-main { padding: 9px 0; }
 .brew-date, .brew-rating { align-self: start; }
 .brew-summary { display: grid; min-width: 0; gap: 3px; }
-.brew-changes { font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.brew-changes { display: grid; justify-items: start; gap: 2px; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
 .brew-note-preview, .brew-next { display: -webkit-box; overflow: hidden; font-size: 12px; white-space: normal; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .brew-next { font-size: 11px; font-style: italic; }
 .brew-rating { flex-direction: column; align-items: flex-end; }
